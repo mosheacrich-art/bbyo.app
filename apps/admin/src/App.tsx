@@ -6,6 +6,7 @@ import { CambiarPassword, Entrar, SinPermiso } from './Acceso';
 import { Avatar, Boton, Cargando, Aviso, Punto, Ventana } from './ui';
 import { mensajeDe, TIPOS } from './textos';
 import { cn } from './lib/cn';
+import { Simbolo } from './Logo';
 import { Resumen } from './pantallas/Resumen';
 import { Eventos } from './pantallas/Eventos';
 import { Fotos } from './pantallas/Fotos';
@@ -118,7 +119,7 @@ function Panel({ jefe, salir, recargarJefe }: { jefe: Jefe; salir: () => void; r
 
   const tarjetaAmbito = (
     <div className="flex items-center gap-3 rounded-3xl bg-marca p-4 text-white">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white text-[22px] font-extrabold text-marca">B</span>
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-white text-marca"><Simbolo /></span>
       <span className="min-w-0 leading-tight">
         <span className="block text-[12px] font-bold tracking-wide text-acento uppercase">BBYO España</span>
         <span className="flex items-center gap-1.5 truncate text-[17px] font-extrabold tracking-[-0.02em]">

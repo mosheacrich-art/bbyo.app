@@ -1,31 +1,40 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, tipo } from '@bbyo/theme';
+import Svg, { Path } from 'react-native-svg';
+import { colors, logo, tipo } from '@bbyo/theme';
 import { t } from '@bbyo/i18n';
 
 type Props = {
   /** "claro" sobre fondo índigo o sobre una foto, "oscuro" sobre fondo blanco. */
   tono: 'claro' | 'oscuro';
-  /** Alto de las letras en puntos. */
+  /** Alto del logotipo en puntos. */
   alto?: number;
   conPais?: boolean;
 };
 
-/**
- * Marca de la app: «BBYO» en letra gruesa y apretada y, al lado, «España».
- * Es texto, no el logotipo oficial: la propuesta todavía no tiene la autorización de marca de BBYO.
- */
+/** El logotipo de BBYO (símbolo y letras) en un solo color y, al lado, «España». */
 export function Logotipo({ tono, alto = 28, conPais = true }: Props) {
   const color = tono === 'claro' ? colors.white : colors.marca;
+  const h = alto * 1.2;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={t.marca.completo} style={styles.fila}>
-      <Text style={[styles.marca, { color, fontSize: alto, lineHeight: alto * 1.08 }]}>{t.marca.nombre}</Text>
-      {conPais ? <Text style={[styles.pais, { color: tono === 'claro' ? colors.acento : colors.lox, fontSize: alto * 0.4 }]}>{t.marca.pais.toUpperCase()}</Text> : null}
+      <Svg width={(h * logo.ancho) / logo.alto} height={h} viewBox={`0 0 ${logo.ancho} ${logo.alto}`}>
+        <Path d={logo.simbolo + logo.letras} fill={color} fillRule="evenodd" />
+      </Svg>
+      {conPais ? <Text style={[styles.pais, { color: tono === 'claro' ? colors.acento : colors.lox, fontSize: Math.max(10, alto * 0.36), marginBottom: h * 0.1 }]}>{t.marca.pais.toUpperCase()}</Text> : null}
     </View>
   );
 }
 
+/** Solo el símbolo, para sitios pequeños. */
+export function Simbolo({ alto = 28, color = colors.white }: { alto?: number; color?: string }) {
+  return (
+    <Svg width={(alto * logo.anchoSimbolo) / logo.alto} height={alto} viewBox={`0 0 ${logo.anchoSimbolo} ${logo.alto}`}>
+      <Path d={logo.simbolo} fill={color} fillRule="evenodd" />
+    </Svg>
+  );
+}
+
 const styles = StyleSheet.create({
-  fila: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
-  marca: { ...tipo.heading, fontWeight: '900', letterSpacing: -1.5 },
-  pais: { ...tipo.bodyBold, letterSpacing: 2, marginBottom: 4 },
+  fila: { flexDirection: 'row', alignItems: 'flex-end', gap: 7 },
+  pais: { ...tipo.bodyBold, letterSpacing: 2 },
 });

@@ -143,3 +143,4 @@ export function variablesCss(): Record<string, string> {
 
 export const theme = { colors, tipo, webFonts, spacing, radius, fontSize, shadow, festivos } as const;
 export type Theme = typeof theme;
+export { logo } from './logo';

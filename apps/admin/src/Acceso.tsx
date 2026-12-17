@@ -3,6 +3,7 @@ import { cambiarPasswordSchema, configuracionInicialSchema, erroresPorCampo, log
 import { api, configuracionDisponible, configurar, sesion } from './api';
 import { Aviso, Boton, Campo, ErrorAccion } from './ui';
 import { useAccion } from './util';
+import { Simbolo } from './Logo';
 
 /** Marco de las pantallas de fuera del panel: la marca a la izquierda (arriba en móvil) y el formulario en una tarjeta. */
 function Marco({ titulo, texto, children }: { titulo: string; texto: string; children: ReactNode }) {
@@ -10,7 +11,7 @@ function Marco({ titulo, texto, children }: { titulo: string; texto: string; chi
     <div className="flex min-h-full flex-col bg-marca-oscura md:flex-row">
       <div className="flex flex-col justify-between gap-6 bg-marca px-7 pt-[max(2rem,env(safe-area-inset-top))] pb-8 text-white md:w-[42%] md:p-12">
         <div className="flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-white text-[22px] font-extrabold text-marca">B</span>
+          <span className="flex size-11 items-center justify-center rounded-2xl bg-white text-marca"><Simbolo /></span>
           <span className="leading-tight">
             <span className="block text-[20px] font-extrabold tracking-[-0.02em]">BBYO España</span>
             <span className="block text-[13px] font-semibold text-suave">Panel de los chapters</span>
@@ -19,7 +20,7 @@ function Marco({ titulo, texto, children }: { titulo: string; texto: string; chi
         <p className="max-w-sm text-[30px] leading-[1.1] font-extrabold tracking-[-0.03em] md:text-[40px]">
           Lo que subes aquí, <span className="text-acento">lo ve tu chapter en la app.</span>
         </p>
-        <p className="hidden text-[13px] text-suave md:block">Propuesta no oficial · Acceso solo para staff y boards</p>
+        <p className="hidden text-[13px] text-suave md:block">Acceso solo para staff y boards</p>
       </div>
       <main className="flex flex-1 items-start justify-center rounded-t-[32px] bg-canvas px-5 py-8 md:items-center md:rounded-none md:px-10">
         <div className="llega w-full max-w-md rounded-[32px] bg-white p-6 shadow-tarjeta md:p-8">
