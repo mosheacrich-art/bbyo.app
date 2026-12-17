@@ -1,0 +1,34 @@
+# BBYO España
+
+Propuesta no oficial (la marca BBYO está pendiente de autorización). El repositorio es **público**: nada de claves ni datos reales.
+
+## Qué hay
+
+Monorepo (pnpm + Turborepo) con la misma arquitectura que Shevat:
+
+- `apps/mobile`: la app de miembros y familias (Expo + Expo Router). Estilo y movimiento portados de Shevat, con la paleta de BBYO (`packages/theme`). Todo lo que enseña sale de la API.
+- `apps/admin`: panel web de staff y boards (React + Vite): eventos con cartel, álbumes de fotos, toolbox, avisos, portada, personas.
+- `apps/api`: Fastify + tRPC + Better Auth. Sirve también el panel en `/panel` y la app para navegador en `/app`.
+- `packages/db`: Drizzle + PostgreSQL con permisos por fila (RLS) según el ámbito (nacional, chapter, miembro). `comoUsuario()` para todo acceso a datos.
+- `packages/shared` (tipos y validaciones), `packages/i18n` (textos), `packages/theme` (colores).
+- `web-demo`: la primera demo en Next.js. Se conserva, no se toca.
+
+## En local (sin Docker)
+
+No hay pnpm instalado: `npx --yes pnpm@10.34.7 <orden>`.
+
+- `pnpm --filter @bbyo/api local`: PostgreSQL embebido (`.local/`, puerto 54330), datos de ejemplo y API en `http://localhost:4310` (no el 3000, que usan otras apps). Las cuentas de ejemplo y su contraseña de pruebas están en `apps/api/src/scripts/local.ts`.
+- Para que la API sirva `/panel/` y `/app/` hay que compilarlos antes: `pnpm --filter @bbyo/admin build` y, en `apps/mobile`, `EXPO_WEB_BASE=/app npx expo export --platform web --output-dir dist`.
+- `herramientas/humo.sh`: prueba de punta a punta (entrar, subir un cartel, crear evento, bajarlo, borrarlo). `herramientas/album-prueba.sh crear|borrar`: un álbum con fotos subidas de verdad.
+- Comprobaciones: `pnpm typecheck`, `pnpm --filter @bbyo/db test` (permisos), `pnpm --filter @bbyo/api test`.
+
+## Google Cloud (Madrid, `europe-southwest1`)
+
+- `herramientas/google-cloud.sh`, desde Cloud Shell y dentro del repositorio, crea todo (Cloud SQL `bbyo-db`, bucket privado, claves en Secret Manager, cuentas `api-runtime` y `despliegue`) y despliega. `… desplegar` solo publica una versión nueva.
+- La configuración del servicio está en `cloudbuild.yaml`, no en la consola. Con `DEMO_PASSWORD` (secreto `demo-password`) y la base de datos vacía, se cargan los datos de ejemplo.
+- Tras desplegar, poner la URL en `PRODUCCION` de `apps/mobile/src/lib/api.ts` (la versión de navegador no lo necesita: usa su propio origen).
+- `herramientas/ci-github.yml` es el CI; para activarlo hay que copiarlo a `.github/workflows/` con un acceso de git que tenga permiso `workflow`.
+
+## Pendiente
+
+Pagos, notificaciones push, autorización de padres, segundo factor en el panel, logotipo oficial (ahora es un texto) y compilación nativa para las tiendas.
