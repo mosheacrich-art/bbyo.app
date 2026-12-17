@@ -12,7 +12,7 @@ import type { Album, Aviso, CambiarPasswordInput, Evento, Foto, Inicio, LoginInp
  */
 
 /** API de producción (Google Cloud, Madrid). Se rellena al desplegar; en desarrollo manda EXPO_PUBLIC_API_URL. */
-const PRODUCCION = 'https://bbyo-api.invalid';
+const PRODUCCION = 'https://api-806230162745.europe-southwest1.run.app';
 
 /** En el navegador la app la sirve la propia API (/app), así que habla con su mismo origen. */
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : PRODUCCION)).replace(/\/+$/, '');

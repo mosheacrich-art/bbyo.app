@@ -24,9 +24,11 @@ No hay pnpm instalado: `npx --yes pnpm@10.34.7 <orden>`.
 
 ## Google Cloud (Madrid, `europe-southwest1`)
 
+- **En marcha desde el 17 dic 2026:** proyecto `bbyo-espana-899376` (número 806230162745), cuenta de ChaiActive, misma cuenta de facturación que Shevat. App: `https://api-806230162745.europe-southwest1.run.app/app/` · panel: `…/panel/` · `…/salud`.
+- La contraseña de las cuentas de ejemplo en la nube es el secreto `demo-password` (Secret Manager → Ver valor); no es la de local.
+- No hay disparador automático: para publicar una versión, en Cloud Shell `cd ~/bbyo.app && git pull && bash herramientas/google-cloud.sh desplegar`.
 - `herramientas/google-cloud.sh`, desde Cloud Shell y dentro del repositorio, crea todo (Cloud SQL `bbyo-db`, bucket privado, claves en Secret Manager, cuentas `api-runtime` y `despliegue`) y despliega. `… desplegar` solo publica una versión nueva.
 - La configuración del servicio está en `cloudbuild.yaml`, no en la consola. Con `DEMO_PASSWORD` (secreto `demo-password`) y la base de datos vacía, se cargan los datos de ejemplo.
-- Tras desplegar, poner la URL en `PRODUCCION` de `apps/mobile/src/lib/api.ts` (la versión de navegador no lo necesita: usa su propio origen).
 - `herramientas/ci-github.yml` es el CI; para activarlo hay que copiarlo a `.github/workflows/` con un acceso de git que tenga permiso `workflow`.
 
 ## Pendiente
