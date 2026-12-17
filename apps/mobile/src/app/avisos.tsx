@@ -10,7 +10,8 @@ import { fechaCorta } from '@/lib/fechas';
 
 /** Los avisos que mandan los jefes, en una ventana emergente sobre la pantalla en la que se estaba. */
 export default function Avisos() {
-  const { estado } = useCuenta();
+  const { estado, restaurada } = useCuenta();
+  if (estado.fase === 'fuera' && !restaurada) return null;
   if (estado.fase !== 'dentro') return <Redirect href="/login" />;
   const sinLeer = estado.datos.avisos.filter((a) => !a.leido).length;
 

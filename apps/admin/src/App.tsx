@@ -105,7 +105,7 @@ function Panel({ jefe, salir, recargarJefe }: { jefe: Jefe; salir: () => void; r
     window.scrollTo({ top: 0 });
   };
 
-  const ambito = jefe.ambito.staff ? 'Toda España · Staff' : jefe.ambito.nacional ? 'Toda España' : (jefe.chapter?.nombre ?? 'Sin chapter');
+  const ambito = jefe.ambito.staff ? 'Toda España' : jefe.ambito.nacional ? 'Toda España' : (jefe.chapter?.nombre ?? 'Sin chapter');
   const pantallas: Record<Seccion, ReactNode> = {
     resumen: <Resumen jefe={jefe} ir={(s) => ir(s)} />,
     eventos: <Eventos jefe={jefe} />,

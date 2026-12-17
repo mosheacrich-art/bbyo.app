@@ -23,7 +23,7 @@ export function SelectorAmbito({ jefe, valor, onCambio, etiqueta = '¿Para quié
       {jefe.ambito.nacional && conEspana ? <option value={ESPANA}>Toda España</option> : null}
       {chapters.map((c) => (
         <option key={c.id} value={c.id}>
-          {c.nombre} · {c.ciudad}
+          {c.ciudad && c.ciudad !== c.nombre ? `${c.nombre} · ${c.ciudad}` : c.nombre}
         </option>
       ))}
     </Selector>

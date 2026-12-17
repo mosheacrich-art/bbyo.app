@@ -9,7 +9,8 @@ import { useCuenta } from '@/lib/cuenta';
 
 /** Mi perfil, en una ventana emergente: quién soy en BBYO y cerrar sesión. */
 export default function Perfil() {
-  const { estado } = useCuenta();
+  const { estado, restaurada } = useCuenta();
+  if (estado.fase === 'fuera' && !restaurada) return null;
   if (estado.fase !== 'dentro') return <Redirect href="/login" />;
   const { yo } = estado.datos;
   return (

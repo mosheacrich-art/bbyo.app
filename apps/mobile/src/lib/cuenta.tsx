@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import type { Evento, Inicio } from '@bbyo/shared';
 import { api, archivoDe } from './api';
-import { borrarSesion } from './sesion';
+import { borrarSesion, leerSesion } from './sesion';
 
 /**
  * Estado de la cuenta en la app.
@@ -17,6 +17,10 @@ export type ResultadoEntrada = 'dentro' | 'cambiar' | 'sesion' | 'red';
 
 type Contexto = {
   estado: Estado;
+  /** Falso mientras se comprueba, al abrir, si había una sesión guardada: hasta entonces «fuera» no es definitivo. */
+  restaurada: boolean;
+  /** La comprobación de la sesión guardada, que se lanza una sola vez al abrir la app. */
+  restauracion: Promise<ResultadoEntrada | null>;
   /** Valida el token con la API y carga los datos. */
   entrar: (token: string) => Promise<ResultadoEntrada>;
   /** Vuelve a pedir los datos (al volver a la app). Si el token ya no vale, cierra la sesión. */
@@ -74,6 +78,16 @@ export function CuentaProvider({ children }: { children: ReactNode }) {
     return r.error === 'sesion' ? 'sesion' : 'red';
   }, []);
 
+  // Al abrir (o al recargar la página en el navegador) se recupera la sesión guardada, se esté en la pantalla que se esté.
+  const [restaurada, setRestaurada] = useState(false);
+  const restauracion = useRef<Promise<ResultadoEntrada | null> | null>(null);
+  restauracion.current ??= (async () => {
+    const token = await leerSesion();
+    return token ? entrar(token) : null;
+  })()
+    .catch(() => null)
+    .finally(() => setRestaurada(true));
+
   const recargar = useCallback(async () => {
     const e = estadoRef.current;
     if (e.fase !== 'dentro') return;
@@ -110,6 +124,8 @@ export function CuentaProvider({ children }: { children: ReactNode }) {
     };
     return {
       estado,
+      restaurada,
+      restauracion: restauracion.current!,
       entrar,
       recargar,
       salir: cerrar,
@@ -120,7 +136,7 @@ export function CuentaProvider({ children }: { children: ReactNode }) {
         if (estado.fase === 'dentro') void api.leerAviso(estado.token, id);
       },
     };
-  }, [estado, entrar, recargar, cerrar, cambiarDatos, cambiarEvento]);
+  }, [estado, restaurada, entrar, recargar, cerrar, cambiarDatos, cambiarEvento]);
 
   return <CuentaContext.Provider value={valor}>{children}</CuentaContext.Provider>;
 }
