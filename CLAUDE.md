@@ -1,6 +1,6 @@
 # BBYO España
 
-Propuesta no oficial (la marca BBYO está pendiente de autorización). El repositorio es **público**: nada de claves ni datos reales.
+Propuesta de app para BBYO España. El 17 dic 2026 el usuario confirmó que hay permiso para usar la marca y el logotipo de BBYO. El repositorio es **público**: nada de claves ni datos reales.
 
 ## Qué hay
 
@@ -33,4 +33,4 @@ No hay pnpm instalado: `npx --yes pnpm@10.34.7 <orden>`.
 
 ## Pendiente
 
-Pagos, notificaciones push, autorización de padres, segundo factor en el panel, logotipo oficial (ahora es un texto) y compilación nativa para las tiendas.
+Pagos, notificaciones push, autorización de padres, segundo factor en el panel y compilación nativa para las tiendas.
