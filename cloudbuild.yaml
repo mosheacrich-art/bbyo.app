@@ -50,3 +50,5 @@ images: ['${_IMAGEN}:${SHORT_SHA}']
 
 options:
   logging: CLOUD_LOGGING_ONLY
+  # Para que _IMAGEN pueda llevar dentro ${PROJECT_ID} también al lanzarlo a mano (gcloud builds submit).
+  dynamicSubstitutions: true
