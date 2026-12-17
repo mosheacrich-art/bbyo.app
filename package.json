@@ -1,37 +1,29 @@
 {
-  "name": "bbyo-app",
-  "version": "0.1.0",
+  "name": "bbyo",
   "private": true,
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
+  "packageManager": "pnpm@10.34.7",
+  "engines": {
+    "node": ">=22"
   },
-  "dependencies": {
-    "@fontsource-variable/hanken-grotesk": "^5.3.0",
-    "@fontsource/barlow-condensed": "^5.3.0",
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.119.0",
-    "lucide-react": "^0.468.0",
-    "next": "16.4.6",
-    "qrcode": "^1.5.4",
-    "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "server-only": "^0.0.1",
-    "stripe": "^23.1.0",
-    "zod": "^4.6.7"
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test"
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
-    "@types/qrcode": "^1.5.6",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "16.4.6",
-    "tailwindcss": "4.3.3",
-    "tsx": "^4.23.15",
-    "typescript": "^5"
+    "@types/node": "^26.6.12",
+    "embedded-postgres": "16.16.0-beta.19",
+    "tsx": "^4.23.16",
+    "turbo": "^2.11.9",
+    "typescript": "~6.0.3"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "@embedded-postgres/darwin-arm64",
+      "@embedded-postgres/linux-x64"
+    ]
   }
 }
