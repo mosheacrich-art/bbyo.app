@@ -67,6 +67,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT count(*)::integer FROM inscripciones WHERE evento_id = e AND estado = 'confirmada'
 $$;
 --> statement-breakpoint
+-- Cuántas personas tiene un chapter (un miembro ve el número, no la lista).
+CREATE OR REPLACE FUNCTION miembros_de_chapter(c uuid) RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT CASE WHEN app_rol() IS NULL THEN 0 ELSE (
+    SELECT count(*)::integer FROM miembros m JOIN usuarios u ON u.id = m.usuario_id
+    WHERE m.chapter_id = c AND m.tipo IN ('miembro', 'board') AND coalesce(u.bloqueado, false) = false
+  ) END
+$$;
+--> statement-breakpoint
 -- ¿Se puede apuntar alguien ahora? Publicado, sin empezar y con sitio.
 CREATE OR REPLACE FUNCTION evento_admite_inscripcion(e uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
