@@ -20,6 +20,8 @@ export interface Almacen {
   /** Tamaño y tipo del archivo subido, o null si no está. */
   datos(clave: string): Promise<{ tamano: number; tipoMime: string } | null>;
   borrar(clave: string): Promise<void>;
+  /** Guarda un archivo desde el propio servidor (solo para cargar los datos de ejemplo). */
+  guardar(clave: string, contenido: Uint8Array, tipoMime: string): Promise<void>;
 }
 
 export const MINUTOS_SUBIDA = 15;
@@ -54,6 +56,9 @@ export function almacenGcs(bucket: string): Almacen {
     async borrar(clave) {
       await b.file(clave).delete({ ignoreNotFound: true });
     },
+    async guardar(clave, contenido, tipoMime) {
+      await b.file(clave).save(Buffer.from(contenido), { contentType: tipoMime, resumable: false });
+    },
   };
 }
 
@@ -72,6 +77,9 @@ export function almacenMemoria() {
     },
     async borrar(clave) {
       archivos.delete(clave);
+    },
+    async guardar(clave, contenido, tipoMime) {
+      archivos.set(clave, { tamano: contenido.length, tipoMime });
     },
     simularSubida(clave, tamano, tipoMime) {
       archivos.set(clave, { tamano, tipoMime });
@@ -121,6 +129,10 @@ export function almacenLocal(carpeta: string, secreto: string, urlBase: string) 
     },
     async borrar(clave) {
       await Promise.all([rm(ruta(clave), { force: true }), rm(`${ruta(clave)}.tipo`, { force: true })]);
+    },
+    async guardar(clave, contenido, tipoMime) {
+      await mkdir(path.dirname(ruta(clave)), { recursive: true });
+      await Promise.all([writeFile(ruta(clave), contenido), writeFile(`${ruta(clave)}.tipo`, tipoMime)]);
     },
   };
 
