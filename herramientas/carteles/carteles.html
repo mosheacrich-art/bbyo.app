@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>Carteles de ejemplo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 884px; height: 1100px; overflow: hidden; }
+  .c { display: none; position: relative; width: 884px; height: 1100px; overflow: hidden; font-family: "Avenir Next", "Helvetica Neue", sans-serif; }
+  .c.ver { display: block; }
+  .cond { font-family: "Avenir Next Condensed", "Helvetica Neue", sans-serif; font-weight: 800; }
+  .marca { position: absolute; left: 56px; top: 50px; font-weight: 800; font-size: 30px; letter-spacing: -1px; display: flex; align-items: baseline; gap: 10px; }
+  .marca small { font-size: 15px; letter-spacing: 3px; font-weight: 700; text-transform: uppercase; }
+  .pie { position: absolute; left: 56px; right: 56px; bottom: 54px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .dato { border-radius: 999px; padding: 14px 26px; font-size: 25px; font-weight: 700; white-space: nowrap; }
+  svg { position: absolute; }
+
+  /* 1 · Pizza y debate */
+  #pizza { background: #FFF1DC; color: #2A1206; }
+  #pizza .marca { color: #C8321E; }
+  #pizza h1 { position: absolute; left: 50px; top: 590px; font-size: 172px; line-height: .84; letter-spacing: -4px; color: #C8321E; text-transform: uppercase; }
+  #pizza h1 em { font-family: "SignPainter", cursive; font-style: normal; font-weight: 400; text-transform: none; color: #2A1206; font-size: 150px; letter-spacing: 0; padding: 0 10px; }
+  #pizza p { position: absolute; left: 58px; top: 900px; font-size: 31px; font-weight: 600; width: 640px; line-height: 1.2; }
+  #pizza .dato { background: #2A1206; color: #FFF1DC; }
+  #pizza .dato.b { background: #F2B01E; color: #2A1206; }
+
+  /* 2 · Fútbol sala */
+  #futbol { background: #0E7A45; color: #fff; }
+  #futbol h1 { position: absolute; left: 50px; top: 150px; font-size: 215px; line-height: .8; letter-spacing: -5px; text-transform: uppercase; }
+  #futbol h1 span { display: block; color: #D6FF3F; }
+  #futbol h2 { position: absolute; left: 58px; top: 690px; font-size: 54px; font-weight: 800; letter-spacing: -1.5px; line-height: 1; width: 500px; }
+  #futbol p { position: absolute; left: 58px; top: 820px; font-size: 28px; font-weight: 600; width: 470px; line-height: 1.25; opacity: .92; }
+  #futbol .dato { background: #fff; color: #0A5A32; }
+  #futbol .dato.b { background: #D6FF3F; color: #0A3D22; }
+
+  /* 3 · Programas de verano */
+  #verano { background: linear-gradient(180deg, #1A03B5 0%, #7A1FB0 38%, #E42158 66%, #FF9A3D 100%); color: #fff; }
+  #verano .eti { position: absolute; left: 58px; top: 430px; font-size: 24px; letter-spacing: 6px; font-weight: 700; text-transform: uppercase; }
+  #verano h1 { position: absolute; left: 50px; top: 470px; font-size: 208px; line-height: .82; letter-spacing: -5px; text-transform: uppercase; }
+  #verano h1 em { display: block; font-family: "SignPainter", cursive; font-weight: 400; font-style: normal; text-transform: none; font-size: 132px; letter-spacing: 0; color: #FFE27A; margin-top: 4px; white-space: nowrap; }
+  #verano p { position: absolute; left: 58px; top: 842px; font-size: 29px; font-weight: 600; width: 700px; line-height: 1.25; }
+  #verano .dato { background: #fff; color: #7A1FB0; }
+  #verano .dato.b { background: #10066E; color: #fff; }
+
+  /* 4 · Cena de shabat */
+  #shabat { background: radial-gradient(120% 70% at 50% 30%, #23306E 0%, #0B1033 62%, #060822 100%); color: #F6E7C1; text-align: center; }
+  #shabat .marca { left: 0; right: 0; justify-content: center; color: #F6E7C1; }
+  #shabat .eti { position: absolute; left: 0; right: 0; top: 560px; font-size: 23px; letter-spacing: 9px; font-weight: 600; text-transform: uppercase; color: #E0B95B; }
+  #shabat h1 { position: absolute; left: 0; right: 0; top: 600px; font-family: "Didot", "New York", Georgia, serif; font-weight: 400; font-size: 150px; line-height: .98; letter-spacing: -3px; }
+  #shabat h1 i { color: #E0B95B; }
+  #shabat p { position: absolute; left: 150px; right: 150px; top: 915px; font-size: 26px; line-height: 1.3; font-weight: 500; opacity: .9; }
+  #shabat .pie { justify-content: center; }
+  #shabat .dato { border: 2px solid #E0B95B; color: #F6E7C1; padding: 11px 24px; font-size: 23px; }
+
+  #shabat svg { left: 0; top: 0; }
+
+  /* 5 · Encuentro de boards */
+  #boards { background: #10066E; color: #fff; }
+  #boards .eti { position: absolute; left: 58px; top: 590px; font-size: 19px; letter-spacing: 4px; font-weight: 700; text-transform: uppercase; color: #00D7EB; }
+  #boards h1 { position: absolute; left: 52px; top: 630px; font-size: 158px; line-height: .82; letter-spacing: -5px; text-transform: uppercase; }
+  #boards h1 span { color: #00D7EB; }
+  #boards p { position: absolute; left: 58px; top: 915px; font-size: 27px; font-weight: 600; width: 640px; line-height: 1.25; opacity: .92; }
+  #boards .dato { background: #00D7EB; color: #10066E; }
+  #boards .dato.b { background: rgba(255,255,255,.14); color: #fff; }
+
+  /* 6 · Convención regional */
+  #convencion { background: #E42158; color: #fff; }
+  #convencion .franja { position: absolute; left: -80px; right: -80px; top: 120px; height: 300px; background: #1A03B5; transform: rotate(-7deg); }
+  #convencion .franja2 { position: absolute; left: -80px; right: -80px; top: 372px; height: 46px; background: #00D7EB; transform: rotate(-7deg); }
+  #convencion .anio { position: absolute; right: 44px; top: 130px; font-size: 250px; line-height: 1; letter-spacing: -8px; color: #fff; transform: rotate(-7deg); }
+  #convencion h1 { position: absolute; left: 52px; top: 490px; font-size: 150px; line-height: .82; letter-spacing: -4px; text-transform: uppercase; }
+  #convencion h1 span { display: block; color: #FFE27A; }
+  #convencion .chapters { position: absolute; left: 58px; top: 770px; font-size: 25px; letter-spacing: 4px; font-weight: 700; text-transform: uppercase; }
+  #convencion p { position: absolute; left: 58px; top: 824px; font-size: 28px; font-weight: 600; width: 720px; line-height: 1.25; }
+  #convencion .dato { background: #fff; color: #C2134A; }
+  #convencion .dato.b { background: #10066E; color: #fff; }
+
+  /* 7 · Retiro de board */
+  #retiro { background: linear-gradient(180deg, #D9E1FF 0%, #F3EDE2 60%); color: #10066E; }
+  #retiro .eti { position: absolute; left: 58px; top: 150px; font-size: 23px; letter-spacing: 6px; font-weight: 700; text-transform: uppercase; color: #1A03B5; }
+  #retiro h1 { position: absolute; left: 54px; top: 190px; font-family: "Didot", "New York", Georgia, serif; font-weight: 400; font-size: 168px; line-height: .92; letter-spacing: -4px; }
+  #retiro h1 i { color: #E42158; }
+  #retiro p { position: absolute; left: 58px; top: 900px; font-size: 27px; font-weight: 600; width: 360px; line-height: 1.25; color: #fff; }
+  #retiro .dato { background: #fff; color: #10066E; }
+  #retiro .dato.b { background: #E42158; color: #fff; }
+</style>
+
+<section class="c" id="pizza">
+  <svg width="640" height="640" viewBox="0 0 640 640" style="right:-150px; top:-40px">
+    <circle cx="320" cy="320" r="310" fill="#E2A24A"/><circle cx="320" cy="320" r="270" fill="#C8321E"/><circle cx="320" cy="320" r="255" fill="#F6C544"/>
+    <g fill="#B3261A"><circle cx="210" cy="200" r="38"/><circle cx="400" cy="170" r="34"/><circle cx="470" cy="330" r="40"/><circle cx="330" cy="330" r="34"/><circle cx="190" cy="370" r="36"/><circle cx="300" cy="480" r="38"/><circle cx="440" cy="470" r="30"/></g>
+    <g fill="#2F7A3B"><ellipse cx="290" cy="240" rx="20" ry="9" transform="rotate(30 290 240)"/><ellipse cx="400" cy="260" rx="20" ry="9" transform="rotate(-40 400 260)"/><ellipse cx="250" cy="430" rx="20" ry="9" transform="rotate(70 250 430)"/><ellipse cx="390" cy="410" rx="20" ry="9" transform="rotate(10 390 410)"/><ellipse cx="150" cy="290" rx="20" ry="9" transform="rotate(-20 150 290)"/></g>
+    <g stroke="#E2A24A" stroke-width="7"><line x1="320" y1="65" x2="320" y2="575"/><line x1="65" y1="320" x2="575" y2="320"/><line x1="140" y1="140" x2="500" y2="500"/><line x1="500" y1="140" x2="140" y2="500"/></g>
+  </svg>
+  <div class="marca">BBYO <small>Málaga</small></div>
+  <h1 class="cond">Pizza <em>y</em><br>debate</h1>
+  <p>¿Qué hace a un buen líder? Ven, opina y cena con nosotros.</p>
+  <div class="pie"><span class="dato">19:00</span><span class="dato">Málaga</span><span class="dato b">Entrada libre</span></div>
+</section>
+
+<section class="c" id="futbol">
+  <svg width="884" height="1100" viewBox="0 0 884 1100" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="6">
+    <rect x="28" y="28" width="828" height="1044" rx="6"/><line x1="28" y1="560" x2="856" y2="560"/><circle cx="700" cy="560" r="210"/><rect x="560" y="930" width="296" height="142"/>
+  </svg>
+  <svg width="330" height="330" viewBox="0 0 200 200" style="right:36px; top:610px">
+    <circle cx="100" cy="100" r="96" fill="#fff"/>
+    <g fill="#0A3D22"><polygon points="100,62 136,88 122,130 78,130 64,88"/><polygon points="100,4 124,10 118,34 82,34 76,10"/><polygon points="186,60 196,96 172,104 152,80 164,52"/><polygon points="14,60 36,52 48,80 28,104 4,96"/><polygon points="150,150 170,134 190,140 172,176 146,186"/><polygon points="50,150 54,186 28,176 10,140 30,134"/></g>
+    <g stroke="#0A3D22" stroke-width="5"><line x1="100" y1="62" x2="100" y2="34"/><line x1="136" y1="88" x2="152" y2="80"/><line x1="122" y1="130" x2="150" y2="150"/><line x1="78" y1="130" x2="50" y2="150"/><line x1="64" y1="88" x2="48" y2="80"/></g>
+  </svg>
+  <div class="marca">BBYO <small>Madrid</small></div>
+  <h1 class="cond">Torneo<span>fútbol</span><span>sala</span></h1>
+  <h2>Monta tu equipo de cinco.</h2>
+  <p>Fase de grupos, final y premio para el equipo campeón.</p>
+  <div class="pie"><span class="dato">11:00</span><span class="dato">Polideportivo</span><span class="dato b">Gratis</span></div>
+</section>
+
+<section class="c" id="verano">
+  <svg width="884" height="520" viewBox="0 0 884 520">
+    <g fill="none" stroke="rgba(255,226,122,.28)" stroke-width="3"><circle cx="640" cy="250" r="230"/><circle cx="640" cy="250" r="290"/><circle cx="640" cy="250" r="350"/></g>
+    <circle cx="640" cy="250" r="170" fill="#FFE27A"/>
+  </svg>
+  <svg width="884" height="220" viewBox="0 0 884 220" style="left:0; bottom:0">
+    <path d="M0 120 C 120 70, 240 170, 380 120 S 640 70, 884 130 V220 H0Z" fill="rgba(16,6,110,.35)"/><path d="M0 160 C 150 120, 280 200, 440 160 S 700 120, 884 170 V220 H0Z" fill="rgba(16,6,110,.5)"/>
+  </svg>
+  <div class="marca">BBYO <small>España</small></div>
+  <div class="eti">Sesión informativa</div>
+  <h1 class="cond">Verano<em>programas 2027</em></h1>
+  <p>Todos los programas de verano para teens, con preguntas y respuestas en directo. Para teens y familias.</p>
+  <div class="pie"><span class="dato">19:00</span><span class="dato">Online</span><span class="dato b">Abierto a todos</span></div>
+</section>
+
+<section class="c" id="shabat">
+  <svg width="884" height="560" viewBox="0 0 884 560">
+    <defs><radialGradient id="luz"><stop offset="0" stop-color="#FFD98A" stop-opacity=".55"/><stop offset="1" stop-color="#FFD98A" stop-opacity="0"/></radialGradient></defs>
+    <g fill="#F6E7C1"><circle cx="120" cy="170" r="3"/><circle cx="220" cy="110" r="2"/><circle cx="700" cy="140" r="3"/><circle cx="780" cy="230" r="2"/><circle cx="90" cy="320" r="2"/><circle cx="640" cy="80" r="2"/><circle cx="800" cy="390" r="3"/><circle cx="170" cy="420" r="2"/></g>
+    <circle cx="352" cy="235" r="130" fill="url(#luz)"/><circle cx="532" cy="235" r="130" fill="url(#luz)"/>
+    <g><path d="M352 170 C 384 210, 372 262, 352 272 C 332 262, 320 210, 352 170Z" fill="#FFC24B"/><path d="M352 212 C 366 232, 362 260, 352 266 C 342 260, 338 232, 352 212Z" fill="#FFF3C9"/>
+       <path d="M532 170 C 564 210, 552 262, 532 272 C 512 262, 500 210, 532 170Z" fill="#FFC24B"/><path d="M532 212 C 546 232, 542 260, 532 266 C 522 260, 518 232, 532 212Z" fill="#FFF3C9"/></g>
+    <g fill="#F6E7C1"><rect x="334" y="282" width="36" height="190" rx="6"/><rect x="514" y="282" width="36" height="190" rx="6"/></g>
+    <g fill="#E0B95B"><rect x="312" y="470" width="80" height="16" rx="8"/><rect x="492" y="470" width="80" height="16" rx="8"/><rect x="340" y="486" width="24" height="40"/><rect x="520" y="486" width="24" height="40"/><rect x="300" y="524" width="104" height="14" rx="7"/><rect x="480" y="524" width="104" height="14" rx="7"/></g>
+  </svg>
+  <div class="marca">BBYO <small>Madrid</small></div>
+  <div class="eti">Estáis invitados</div>
+  <h1>Cena <i>de</i><br>Shabat</h1>
+  <p>Kidush, cena y sobremesa con todo el chapter.</p>
+  <div class="pie"><span class="dato">20:00</span><span class="dato">Comunidad</span><span class="dato">15 €</span></div>
+</section>
+
+<section class="c" id="boards">
+  <svg width="884" height="560" viewBox="0 0 884 560">
+    <g stroke="rgba(0,215,235,.55)" stroke-width="4" fill="none"><path d="M180 400 L330 210 L560 300 L720 150 L800 380 L560 300 L420 470 L180 400 L560 300"/><path d="M330 210 L720 150"/><path d="M420 470 L800 380"/></g>
+    <g><circle cx="180" cy="400" r="46" fill="#1A03B5" stroke="#fff" stroke-width="6"/><circle cx="330" cy="210" r="58" fill="#E42158"/><circle cx="560" cy="300" r="78" fill="#00D7EB"/><circle cx="720" cy="150" r="50" fill="#F4581C"/><circle cx="800" cy="380" r="40" fill="#6BBE1E"/><circle cx="420" cy="470" r="34" fill="#fff"/></g>
+  </svg>
+  <div class="marca">BBYO <small>España</small></div>
+  <div class="eti">Barcelona · Madrid · Málaga · Marbella · Melilla</div>
+  <h1 class="cond">Encuentro<br>de <span>boards</span></h1>
+  <p>Coordinamos calendario, compartimos ideas y preparamos la convención.</p>
+  <div class="pie"><span class="dato">19:00</span><span class="dato b">Online</span><span class="dato b">Solo boards</span></div>
+</section>
+
+<section class="c" id="convencion">
+  <div class="franja"></div><div class="franja2"></div>
+  <div class="anio cond">2027</div>
+  <div class="marca">BBYO <small>España</small></div>
+  <h1 class="cond">Convención<span>regional</span></h1>
+  <div class="chapters">Todos los chapters · Tres días</div>
+  <p>Programa, shabat juntos y talleres de liderazgo. Alojamiento y comidas incluidos.</p>
+  <div class="pie"><span class="dato">Madrid</span><span class="dato">95 €</span><span class="dato b">Plazas limitadas</span></div>
+</section>
+
+<section class="c" id="retiro">
+  <svg width="884" height="1100" viewBox="0 0 884 1100">
+    <circle cx="660" cy="560" r="88" fill="#E42158"/>
+    <polygon points="0,1100 0,760 190,560 380,800 520,650 884,1000 884,1100" fill="#6F7FE0"/>
+    <polygon points="0,1100 0,900 240,700 470,930 640,770 884,960 884,1100" fill="#1A03B5"/>
+    <polygon points="0,1100 0,1010 300,860 560,1010 760,930 884,990 884,1100" fill="#10066E"/>
+  </svg>
+  <div class="marca">BBYO <small>Barcelona</small></div>
+  <div class="eti">Segundo trimestre</div>
+  <h1>Retiro<br><i>de</i> board</h1>
+  <p>Un día fuera para planificar lo que viene.</p>
+  <div class="pie"><span class="dato">10:00</span><span class="dato b">Solo board</span></div>
+</section>
+
+<script>document.getElementById(location.hash.slice(1) || 'pizza').classList.add('ver');</script>
+</html>
