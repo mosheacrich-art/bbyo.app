@@ -3,7 +3,7 @@
 # crea un evento con él, lo lee de vuelta, lo baja y comprueba que es el mismo archivo.
 #   herramientas/humo.sh [URL] [CORREO] [CONTRASEÑA]
 set -e
-API=${1:-http://localhost:3000}
+API=${1:-http://localhost:4310}
 CORREO=${2:-board.bcn@example.com}
 CLAVE_ACCESO=${3:-bbyo-demo-2026}
 CARTEL="$(cd "$(dirname "$0")/.." && pwd)/apps/api/semilla/flyers/bcn-chapter-meeting.jpg"

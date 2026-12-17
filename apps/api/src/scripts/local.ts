@@ -1,7 +1,7 @@
 /**
  * Todo en local, sin Docker ni Google Cloud: `pnpm --filter @bbyo/api local`
  * Arranca un PostgreSQL propio (datos en .local/pg), aplica las migraciones, guarda los archivos en .local/archivos,
- * carga los datos de ejemplo si la base de datos está vacía y levanta la API en http://localhost:3000.
+ * carga los datos de ejemplo si la base de datos está vacía y levanta la API en http://localhost:4310 (no en el 3000, que suelen ocupar otras apps en desarrollo).
  * Cuentas de prueba: <clave>@example.com (staff, regional, board.bcn, dani…) con la contraseña DEMO_PASSWORD.
  */
 import EmbeddedPostgres from 'embedded-postgres';
@@ -16,7 +16,7 @@ import { sembrar } from '../semilla';
 const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const carpeta = path.join(raiz, '.local');
 const PUERTO_PG = Number(process.env.PUERTO_PG ?? 54330);
-const PORT = Number(process.env.PORT ?? 3000);
+const PORT = Number(process.env.PORT ?? 4310);
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? 'bbyo-demo-2026';
 
 const pg = new EmbeddedPostgres({ databaseDir: path.join(carpeta, 'pg'), user: 'postgres', password: 'postgres', port: PUERTO_PG, persistent: true, onLog: () => {} });

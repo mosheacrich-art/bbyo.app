@@ -1,0 +1,52 @@
+# Despliegue en Google Cloud (Madrid, europe-southwest1).
+# Lo ejecuta el disparador de Cloud Build en cada push a la rama que vigila:
+# construye la imagen (API + panel + app para navegador), la sube a Artifact Registry y despliega Cloud Run.
+#
+# Necesita (una vez; ver herramientas/google-cloud.sh):
+#   - Artifact Registry: repositorio Docker "bbyo" en europe-southwest1
+#   - Cloud SQL: instancia PostgreSQL 16 "bbyo-db" con la base de datos "bbyo"
+#   - Cloud Storage: bucket privado "bbyo-archivos-<número de proyecto>" con CORS para subir desde el panel
+#   - Secret Manager: database-url, db-api-password, db-auth-password, better-auth-secret, codigo-configuracion, demo-password
+#   - Cuenta "despliegue" (la del disparador): Cloud Run Admin, Logs Writer, Artifact Registry Writer en "bbyo"
+#     y Service Account User sobre "api-runtime".
+#   - Cuenta "api-runtime" (la del servicio): Cloud SQL Client, sus secretos, el bucket y firmar URL (Token Creator sobre sí misma).
+
+substitutions:
+  _REGION: europe-southwest1
+  _IMAGEN: europe-southwest1-docker.pkg.dev/${PROJECT_ID}/bbyo/api
+
+steps:
+  - id: construir
+    name: gcr.io/cloud-builders/docker
+    args: ['build', '-f', 'apps/api/Dockerfile', '--build-arg', 'VERSION=${SHORT_SHA}', '-t', '${_IMAGEN}:${SHORT_SHA}', '.']
+
+  - id: subir
+    name: gcr.io/cloud-builders/docker
+    args: ['push', '${_IMAGEN}:${SHORT_SHA}']
+
+  - id: desplegar
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - api
+      - --image=${_IMAGEN}:${SHORT_SHA}
+      - --region=${_REGION}
+      - --port=3000
+      - --memory=512Mi
+      - --cpu=1
+      # Una sola réplica: la migración al arrancar es segura. Mínimo 0 = se apaga sin uso (primera petición lenta).
+      - --min-instances=0
+      - --max-instances=1
+      - --allow-unauthenticated
+      - --service-account=api-runtime@${PROJECT_ID}.iam.gserviceaccount.com
+      - --add-cloudsql-instances=${PROJECT_ID}:${_REGION}:bbyo-db
+      # DEMO_PASSWORD: mientras sea una propuesta, carga los datos de ejemplo si la base de datos está vacía.
+      - --set-secrets=DATABASE_URL=database-url:latest,DB_API_PASSWORD=db-api-password:latest,DB_AUTH_PASSWORD=db-auth-password:latest,BETTER_AUTH_SECRET=better-auth-secret:latest,CODIGO_CONFIGURACION=codigo-configuracion:latest,DEMO_PASSWORD=demo-password:latest
+      - --set-env-vars=NODE_ENV=production,BETTER_AUTH_URL=https://api-${PROJECT_NUMBER}.${_REGION}.run.app,STORAGE_BUCKET=bbyo-archivos-${PROJECT_NUMBER},GOOGLE_CLOUD_PROJECT=${PROJECT_ID}
+
+images: ['${_IMAGEN}:${SHORT_SHA}']
+
+options:
+  logging: CLOUD_LOGGING_ONLY

@@ -1,0 +1,107 @@
+@import 'tailwindcss';
+
+/*
+ * Los colores y las fuentes NO se escriben aquí: llegan como variables --bb-* desde @bbyo/theme
+ * (ver main.tsx). Aquí solo se les pone nombre para Tailwind.
+ */
+@theme inline {
+  --color-marca: var(--bb-marca);
+  --color-marca-oscura: var(--bb-marcaOscura);
+  --color-acento: var(--bb-acento);
+  --color-acento-suave: var(--bb-acentoSuave);
+  --color-suave: var(--bb-suave);
+  --color-lox: var(--bb-lox);
+  --color-lox-suave: var(--bb-loxSuave);
+  --color-white: var(--bb-white);
+  --color-ink: var(--bb-ink);
+  --color-ink-muted: var(--bb-inkMuted);
+  --color-ink-title: var(--bb-inkTitle);
+  --color-border: var(--bb-border);
+  --color-hairline: var(--bb-hairline);
+  --color-canvas: var(--bb-canvasApp);
+  --color-fill: var(--bb-fill);
+  --color-scrim: var(--bb-scrim);
+  --color-glass-bar: var(--bb-glassBar);
+  --color-danger: var(--bb-danger);
+  --color-danger-soft: var(--bb-dangerSoft);
+  --color-success: var(--bb-success);
+  --color-success-soft: var(--bb-successSoft);
+  --color-warning: var(--bb-warning);
+  --color-warning-soft: var(--bb-warningSoft);
+  --font-sans: var(--bb-font-body);
+  --shadow-tarjeta: 0 6px 18px color-mix(in srgb, var(--bb-marcaOscura) 6%, transparent);
+  --shadow-barra: 0 10px 24px color-mix(in srgb, var(--bb-marcaOscura) 16%, transparent);
+  --shadow-ventana: 0 14px 28px color-mix(in srgb, var(--bb-marcaOscura) 24%, transparent);
+  --ease-salida: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html,
+body,
+#raiz {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-marca);
+  outline-offset: 2px;
+}
+
+button,
+[role='button'],
+label[for],
+select {
+  cursor: pointer;
+}
+
+/* Una pantalla o un bloque que llega: sube un poco y aparece. */
+@keyframes llega {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.llega {
+  animation: llega 240ms var(--ease-salida);
+}
+/* Ventana emergente: crece desde el 96 %. */
+@keyframes crece {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+.crece {
+  animation: crece 220ms var(--ease-salida);
+}
+@keyframes aparece {
+  from {
+    opacity: 0;
+  }
+}
+.aparece {
+  animation: aparece 180ms ease-out;
+}
+@keyframes gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.gira {
+  animation: gira 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .llega,
+  .crece,
+  .aparece {
+    animation: none;
+  }
+}

@@ -33,7 +33,7 @@ const RUTAS_CERRADAS = new Set([
 ]);
 
 /** Pantallas de la app en el navegador: todas sirven la misma página; el enrutado lo hace la app. */
-const PANTALLAS_APP = ['login', 'cambiar-password', 'bienvenida', 'descubre', 'chapters', 'inicio', 'eventos', 'fotos', 'mas', 'perfil', 'avisos', 'toolbox', 'evento/:id', 'album/:id'];
+const PANTALLAS_APP = ['login', 'cambiar-password', 'descubre', 'chapters', 'unete', 'inicio', 'eventos', 'fotos', 'mas', 'perfil', 'avisos', 'evento/:id', 'album/:id'];
 
 export async function crearServidor(env: Env, opciones: { almacen?: Almacen | null } = {}) {
   const app = Fastify({
