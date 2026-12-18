@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { colors, festivos, fontSize, radius, spacing, tipo } from '@bbyo/theme';
 import { t } from '@bbyo/i18n';
@@ -8,19 +8,30 @@ import { SeccionTitulo } from '@/components/SeccionTitulo';
 import { Tarjeta } from '@/components/Tarjeta';
 import { Boton } from '@/components/Boton';
 import { Revelar } from '@/components/Revelar';
-import { BotonEntrar } from '@/components/publico/BotonEntrar';
+import { useCuenta } from '@/lib/cuenta';
 
 type Icono = keyof typeof Feather.glyphMap;
 
 /**
- * Qué es ser miembro, cómo se entra hoy y el alta desde la app, que todavía no existe:
+ * Qué es ser miembro, cómo se consigue hoy y el alta desde la app, que todavía no existe:
  * no se sabe aún qué datos se piden ni cómo se paga, y la pantalla lo dice tal cual.
+ * Se abre desde dentro (Inicio, Más o un evento con candado): la ve quien ya tiene cuenta y todavía no es miembro.
  */
 export default function Unete() {
+  const { estado, restaurada } = useCuenta();
   const p = t.publico;
   const m = p.miembro;
+  if (estado.fase === 'fuera' && !restaurada) return null;
+  if (estado.fase !== 'dentro') return <Redirect href="/login" />;
+  const volver = () => (router.canGoBack() ? router.back() : router.replace('/inicio'));
   return (
-    <PantallaPestana titulo={p.uneteTitulo} subtitulo={p.uneteSubtitulo} arriba={<BotonEntrar tono="oscuro" />}>
+    <PantallaPestana titulo={p.uneteTitulo} subtitulo={p.uneteSubtitulo} volver={volver}>
+      {estado.datos.yo.acceso === 'miembro' ? (
+        <Tarjeta style={styles.yaLoEres}>
+          <Feather name="check-circle" size={20} color={colors.success} />
+          <Text style={styles.yaLoEresTexto}>{m.yaLoEres}</Text>
+        </Tarjeta>
+      ) : null}
       <Revelar>
         <Tarjeta style={styles.cabecera}>
           <View style={styles.burbuja} />
@@ -85,8 +96,7 @@ export default function Unete() {
       </Revelar>
 
       <Revelar style={styles.acciones}>
-        <Boton titulo={p.verEventos} onPress={() => router.navigate('/descubre')} />
-        <Boton variante="texto" titulo={p.verChapters} onPress={() => router.navigate('/chapters')} style={{ alignSelf: 'center' }} />
+        <Boton titulo={p.verEventos} onPress={() => router.replace('/eventos')} />
       </Revelar>
     </PantallaPestana>
   );
@@ -124,4 +134,6 @@ const styles = StyleSheet.create({
   mientras: { ...tipo.body, fontSize: fontSize.caption + 1, lineHeight: 20, color: colors.inkMuted, textAlign: 'center' },
 
   acciones: { gap: spacing.sm },
+  yaLoEres: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 4, backgroundColor: colors.successSoft },
+  yaLoEresTexto: { ...tipo.bodySemiBold, fontSize: fontSize.body, color: colors.success, flex: 1 },
 });

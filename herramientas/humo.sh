@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prueba de humo contra una API en marcha: entra, lee la portada y el inicio, sube un cartel de verdad,
+# Prueba de humo contra una API en marcha: entra, comprueba que sin sesión no se ve nada, lee el inicio, sube un cartel de verdad,
 # crea un evento con él, lo lee de vuelta, lo baja y comprueba que es el mismo archivo.
 #   herramientas/humo.sh [URL] [CORREO] [CONTRASEÑA]
 set -e
@@ -14,7 +14,8 @@ echo "salud: $(curl -s -m 5 "$API/salud")"
 TOKEN=$(curl -s -D - -o /dev/null -X POST "$API/api/auth/sign-in/email" -H 'content-type: application/json' --data "{\"email\":\"$CORREO\",\"password\":\"$CLAVE_ACCESO\"}" | grep -i '^set-auth-token' | awk '{print $2}' | tr -d '\r')
 [ -n "$TOKEN" ] || { echo "No se pudo iniciar sesión"; exit 1; }
 AUT="authorization: Bearer $TOKEN"
-curl -s "$API/trpc/portada" | dato "'portada:', d['titulo'].replace(chr(10),' / '), '| chapters', len(d['chapters']), '| eventos abiertos', len(d['eventos'])"
+echo "sin sesión: eventos $(curl -s -o /dev/null -w '%{http_code}' "$API/trpc/eventos.lista") · inicio $(curl -s -o /dev/null -w '%{http_code}' "$API/trpc/inicio") · portada $(curl -s -o /dev/null -w '%{http_code}' "$API/trpc/portada") (se espera 401 · 401 · 404)"
+curl -s "$API/trpc/registro.chapters" | dato "'registro: chapters para elegir', len(d), '| campos', sorted(d[0].keys())"
 curl -s "$API/trpc/inicio" -H "$AUT" | dato "'inicio:', d['yo']['nombre'], '·', d['yo']['tipo'], '·', d['yo']['chapter']['nombre'], '| board', [b['nombre'] for b in d['board']], '| miembros', d['miembrosChapter'], '| próximos', len(d['proximos']), '| avisos', len(d['avisos'])"
 
 TAM=$(wc -c < "$CARTEL" | tr -d ' ')

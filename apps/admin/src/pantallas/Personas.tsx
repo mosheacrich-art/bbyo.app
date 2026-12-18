@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Copy, KeyRound, Lock, LockOpen, Pencil, Plus, Search, Users } from 'lucide-react';
+import { BadgeCheck, Check, Copy, KeyRound, Lock, LockOpen, Pencil, Plus, Search, UserPlus, Users, X } from 'lucide-react';
 import { erroresPorCampo, generarPasswordProvisional, personaEditarSchema, personaNuevaSchema, type PersonaPanel, type TipoMiembro } from '@bbyo/shared';
 import { api, type Jefe } from '../api';
 import { ESPANA, FiltroChapter, InsigniaAmbito, SelectorAmbito, pasaFiltro } from '../comun';
 import { TIPOS } from '../textos';
-import { Avatar, Aviso, Boton, BotonIcono, CabeceraPagina, Campo, Confirmar, ErrorAccion, Estado, Insignia, Selector, Vacio, Ventana } from '../ui';
-import { useAccion, useConsulta } from '../util';
+import { Avatar, Aviso, Boton, BotonIcono, CabeceraPagina, Campo, Confirmar, ErrorAccion, Estado, Insignia, Interruptor, Selector, TituloSeccion, Vacio, Ventana } from '../ui';
+import { fechaCorta, useAccion, useConsulta } from '../util';
 
 type Tipo = TipoMiembro | 'staff';
 
@@ -16,6 +16,14 @@ function tiposCreables(jefe: Jefe): Tipo[] {
   if (jefe.ambito.nacional) return [...base, 'board'];
   return base;
 }
+/** A quién se le puede marcar si es miembro o no: los boards y el staff lo son siempre. */
+const conMembresia = (tipo: Tipo) => tipo === 'miembro' || tipo === 'padre' || tipo === 'alumni';
+const edadDe = (nacimiento: string | null) => {
+  if (!nacimiento) return null;
+  const [a, m, d] = nacimiento.split('-').map(Number) as [number, number, number];
+  const hoy = new Date();
+  return hoy.getFullYear() - a - (hoy.getMonth() + 1 < m || (hoy.getMonth() + 1 === m && hoy.getDate() < d) ? 1 : 0);
+};
 /** Staff y board de España no son de ningún chapter. */
 const sinChapter = (tipo: Tipo) => tipo === 'staff' || tipo === 'regional';
 
@@ -30,16 +38,38 @@ export function Personas({ jefe }: { jefe: Jefe }) {
   const [credencial, setCredencial] = useState<Credencial | null>(null);
   const [provisional, setProvisional] = useState<PersonaPanel | null>(null);
   const [bloqueando, setBloqueando] = useState<PersonaPanel | null>(null);
+  const [rechazando, setRechazando] = useState<PersonaPanel | null>(null);
+  const [resolviendo, setResolviendo] = useState<string | null>(null);
   const accion = useAccion();
   const creables = tiposCreables(jefe);
 
   const personas = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    return (consulta.datos ?? []).filter((p) => pasaFiltro(filtro, p.chapterId) && (!q || p.nombre.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)));
+    return (consulta.datos ?? []).filter((p) => p.estado === 'aprobado' && pasaFiltro(filtro, p.chapterId) && (!q || p.nombre.toLowerCase().includes(q) || p.email.toLowerCase().includes(q)));
   }, [consulta.datos, filtro, busqueda]);
 
   /** ¿Puede este jefe tocar a esta persona? Mismo criterio que la API: su ámbito y solo tipos que podría crear. */
   const puede = (p: PersonaPanel) => p.usuarioId !== jefe.id && creables.includes(p.tipo) && (jefe.ambito.nacional || p.chapterId === jefe.ambito.chapterId);
+
+  /** Cuentas pedidas desde la app que esperan respuesta, de la más antigua a la más reciente. */
+  const solicitudes = useMemo(() => (consulta.datos ?? []).filter((p) => p.estado === 'pendiente').sort((a, b) => (a.alta ?? '').localeCompare(b.alta ?? '')), [consulta.datos]);
+
+  const resolver = async (p: PersonaPanel, decision: 'miembro' | 'usuario' | 'rechazar') => {
+    setResolviendo(`${p.usuarioId}:${decision}`);
+    const ok = await accion.hacer(() => api.mutacion('panel.personas.resolver', { usuarioId: p.usuarioId, decision }));
+    setResolviendo(null);
+    if (ok) {
+      setRechazando(null);
+      void consulta.recargar();
+    }
+  };
+
+  const verificar = async (p: PersonaPanel, verificado: boolean) => {
+    setResolviendo(`${p.usuarioId}:verificar`);
+    const ok = await accion.hacer(() => api.mutacion('panel.personas.verificar', { usuarioId: p.usuarioId, verificado }));
+    setResolviendo(null);
+    if (ok) void consulta.recargar();
+  };
 
   const ponerProvisional = async (p: PersonaPanel) => {
     const password = generarPasswordProvisional();
@@ -54,7 +84,7 @@ export function Personas({ jefe }: { jefe: Jefe }) {
     <>
       <CabeceraPagina
         titulo="Personas"
-        texto="Nadie se registra solo: aquí das de alta a cada persona y le entregas su contraseña provisional."
+        texto="Quien pide una cuenta en la app no ve nada hasta que la aceptas aquí. Al aceptarla decides si es miembro. También puedes dar de alta tú a alguien."
         derecha={
           <Boton onClick={() => setAlta(true)}>
             <Plus size={18} aria-hidden /> Dar de alta
@@ -71,6 +101,59 @@ export function Personas({ jefe }: { jefe: Jefe }) {
         </div>
         <FiltroChapter jefe={jefe} valor={filtro} onCambio={setFiltro} />
       </div>
+      {solicitudes.length > 0 ? (
+        <section className="mb-8">
+          <TituloSeccion>
+            <span className="flex items-center gap-2">
+              Cuentas por aceptar <Insignia tono="lox">{solicitudes.length}</Insignia>
+            </span>
+          </TituloSeccion>
+          {rechazando ? null : <ErrorAccion error={accion.error} />}
+          <ul className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {solicitudes.map((p) => {
+              const edad = edadDe(p.nacimiento);
+              const ocupado = (d: string) => resolviendo === `${p.usuarioId}:${d}`;
+              return (
+                <li key={p.usuarioId} className="flex flex-col gap-4 rounded-[28px] bg-white p-5 shadow-tarjeta">
+                  <div className="flex items-center gap-3">
+                    <Avatar nombre={p.nombre} tamano={48} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[17px] font-extrabold tracking-[-0.02em] text-ink-title">{p.nombre}</p>
+                      <p className="truncate text-[13px] text-ink-muted">{p.email}</p>
+                    </div>
+                    <UserPlus size={20} className="shrink-0 text-lox" aria-hidden />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {p.chapterId ? <InsigniaAmbito jefe={jefe} chapterId={p.chapterId} /> : null}
+                    {edad !== null ? <Insignia>{edad} años</Insignia> : null}
+                    {p.alta ? <Insignia>Pedida el {fechaCorta(p.alta)}</Insignia> : null}
+                    {p.esPrueba ? <Insignia tono="acento">Prueba</Insignia> : null}
+                  </div>
+                  <div className="rounded-2xl bg-canvas p-4">
+                    <p className="text-[12px] font-bold tracking-wide text-ink-muted uppercase">¿Quién le conoce en BBYO?</p>
+                    <p className="mt-1 text-[15px] leading-relaxed text-ink">{p.referencia || 'No lo ha dicho.'}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Boton tamano="pequeno" cargando={ocupado('miembro')} disabled={!!resolviendo} onClick={() => void resolver(p, 'miembro')}>
+                      <BadgeCheck size={16} aria-hidden /> Aceptar como miembro
+                    </Boton>
+                    <Boton tamano="pequeno" variante="secundario" cargando={ocupado('usuario')} disabled={!!resolviendo} onClick={() => void resolver(p, 'usuario')}>
+                      <Check size={16} aria-hidden /> Aceptar, no es miembro
+                    </Boton>
+                    <Boton tamano="pequeno" variante="fantasma" className="!text-danger" disabled={!!resolviendo} onClick={() => setRechazando(p)}>
+                      <X size={16} aria-hidden /> Rechazar
+                    </Boton>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 text-[13px] leading-relaxed text-ink-muted">
+            <strong className="text-ink">Miembro</strong>: se apunta a todo y ve fotos, avisos y toolbox. <strong className="text-ink">No miembro</strong>: ve los eventos, pero solo se apunta a los abiertos; los de miembros le salen con candado. Podrás cambiarlo después.
+          </p>
+        </section>
+      ) : null}
+      {solicitudes.length > 0 ? <TituloSeccion>Con acceso</TituloSeccion> : null}
       <Estado consulta={consulta}>
         {(todas) =>
           personas.length === 0 ? (
@@ -88,13 +171,18 @@ export function Personas({ jefe }: { jefe: Jefe }) {
                     <p className="truncate text-[13px] text-ink-muted">{p.email}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Insignia tono={p.tipo === 'miembro' || p.tipo === 'padre' || p.tipo === 'alumni' ? 'neutro' : 'marca'}>{p.cargo || TIPOS[p.tipo]}</Insignia>
+                    {conMembresia(p.tipo) && !p.verificado ? <Insignia tono="aviso">No es miembro</Insignia> : <Insignia tono={conMembresia(p.tipo) ? 'neutro' : 'marca'}>{p.cargo || TIPOS[p.tipo]}</Insignia>}
                     {p.chapterId ? <InsigniaAmbito jefe={jefe} chapterId={p.chapterId} /> : null}
                     {p.bloqueado ? <Insignia tono="peligro">Bloqueada</Insignia> : p.acceso === 'provisional' ? <Insignia tono="aviso">Aún no ha entrado</Insignia> : null}
                     {p.esPrueba ? <Insignia tono="acento">Prueba</Insignia> : null}
                   </div>
                   {puede(p) ? (
                     <div className="ml-auto flex shrink-0 items-center">
+                      {conMembresia(p.tipo) && !p.verificado ? (
+                        <Boton tamano="pequeno" variante="secundario" className="mr-1" cargando={resolviendo === `${p.usuarioId}:verificar`} disabled={!!resolviendo} onClick={() => void verificar(p, true)}>
+                          <BadgeCheck size={16} aria-hidden /> Hacer miembro
+                        </Boton>
+                      ) : null}
                       {p.tipo !== 'staff' ? (
                         <BotonIcono etiqueta={`Editar a ${p.nombre}`} onClick={() => setEditando(p)}>
                           <Pencil size={17} aria-hidden />
@@ -137,6 +225,20 @@ export function Personas({ jefe }: { jefe: Jefe }) {
             setEditando(null);
             void consulta.recargar();
           }}
+        />
+      ) : null}
+      {rechazando ? (
+        <Confirmar
+          titulo="¿Rechazar la cuenta?"
+          texto={`Se borra la cuenta de ${rechazando.nombre} y lo que escribió al pedirla. No se le avisa: simplemente deja de poder entrar.`}
+          accion="Rechazar y borrar"
+          ocupado={accion.ocupado}
+          error={accion.error}
+          onCancelar={() => {
+            accion.limpiar();
+            setRechazando(null);
+          }}
+          onConfirmar={() => void resolver(rechazando, 'rechazar')}
         />
       ) : null}
       {credencial ? <VentanaCredencial credencial={credencial} onCerrar={() => setCredencial(null)} /> : null}
@@ -217,6 +319,8 @@ export function Personas({ jefe }: { jefe: Jefe }) {
   );
 }
 
+const AYUDA_MIEMBRO = 'Se apunta a todos los eventos y ve fotos, avisos y toolbox. Sin marcar, ve los eventos pero solo se apunta a los abiertos.';
+
 function CamposTipo({ jefe, tipos, tipo, setTipo, chapter, setChapter, cargo, setCargo, errores }: { jefe: Jefe; tipos: Tipo[]; tipo: Tipo; setTipo: (t: Tipo) => void; chapter: string; setChapter: (c: string) => void; cargo: string; setCargo: (c: string) => void; errores: Record<string, string> }) {
   return (
     <>
@@ -241,12 +345,13 @@ function FormularioAlta({ jefe, tipos, onCerrar, onCreada }: { jefe: Jefe; tipos
   const [tipo, setTipo] = useState<Tipo>('miembro');
   const [chapter, setChapter] = useState(jefe.ambito.chapterId ?? jefe.chapters[0]?.id ?? '');
   const [cargo, setCargo] = useState('');
+  const [verificado, setVerificado] = useState(true);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const accion = useAccion();
 
   const crear = async () => {
     const password = generarPasswordProvisional();
-    const r = personaNuevaSchema.safeParse({ nombre, email, password, tipo, chapterId: sinChapter(tipo) ? null : chapter || null, cargo: tipo === 'board' || tipo === 'regional' ? cargo : '' });
+    const r = personaNuevaSchema.safeParse({ nombre, email, password, tipo, chapterId: sinChapter(tipo) ? null : chapter || null, cargo: tipo === 'board' || tipo === 'regional' ? cargo : '', verificado: conMembresia(tipo) ? verificado : true });
     if (!r.success) return setErrores(erroresPorCampo(r.error));
     setErrores({});
     if (await accion.hacer(() => api.mutacion<{ id: string }>('panel.personas.crear', r.data))) onCreada({ nombre: r.data.nombre, email: r.data.email, password, nueva: true });
@@ -272,6 +377,7 @@ function FormularioAlta({ jefe, tipos, onCerrar, onCreada }: { jefe: Jefe; tipos
       <Campo etiqueta="Nombre y apellidos" autoComplete="off" value={nombre} onChange={(e) => setNombre(e.target.value)} error={errores.nombre} maxLength={120} />
       <Campo etiqueta="Correo electrónico" type="email" inputMode="email" autoCapitalize="none" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} error={errores.email} />
       <CamposTipo jefe={jefe} tipos={tipos} tipo={tipo} setTipo={setTipo} chapter={chapter} setChapter={setChapter} cargo={cargo} setCargo={setCargo} errores={errores} />
+      {conMembresia(tipo) ? <Interruptor activo={verificado} onCambio={setVerificado} etiqueta="Es miembro" ayuda={AYUDA_MIEMBRO} /> : null}
     </Ventana>
   );
 }
@@ -280,11 +386,12 @@ function FormularioEditar({ jefe, persona, tipos, onCerrar, onGuardada }: { jefe
   const [tipo, setTipo] = useState<Tipo>(persona.tipo);
   const [chapter, setChapter] = useState(persona.chapterId ?? jefe.ambito.chapterId ?? jefe.chapters[0]?.id ?? '');
   const [cargo, setCargo] = useState(persona.cargo ?? '');
+  const [verificado, setVerificado] = useState(persona.verificado);
   const [errores, setErrores] = useState<Record<string, string>>({});
   const accion = useAccion();
 
   const guardar = async () => {
-    const r = personaEditarSchema.safeParse({ usuarioId: persona.usuarioId, tipo, chapterId: sinChapter(tipo) ? null : chapter || null, cargo: tipo === 'board' || tipo === 'regional' ? cargo : '' });
+    const r = personaEditarSchema.safeParse({ usuarioId: persona.usuarioId, tipo, chapterId: sinChapter(tipo) ? null : chapter || null, cargo: tipo === 'board' || tipo === 'regional' ? cargo : '', verificado: conMembresia(tipo) ? verificado : true });
     if (!r.success) return setErrores(erroresPorCampo(r.error));
     setErrores({});
     if (await accion.hacer(() => api.mutacion('panel.personas.editar', r.data))) onGuardada();
@@ -308,6 +415,7 @@ function FormularioEditar({ jefe, persona, tipos, onCerrar, onGuardada }: { jefe
     >
       <ErrorAccion error={accion.error} />
       <CamposTipo jefe={jefe} tipos={tipos} tipo={tipo} setTipo={setTipo} chapter={chapter === ESPANA ? '' : chapter} setChapter={setChapter} cargo={cargo} setCargo={setCargo} errores={errores} />
+      {conMembresia(tipo) ? <Interruptor activo={verificado} onCambio={setVerificado} etiqueta="Es miembro" ayuda={AYUDA_MIEMBRO} /> : null}
       <p className="text-[13px] leading-relaxed text-ink-muted">El nombre y el correo no se cambian desde aquí.</p>
     </Ventana>
   );

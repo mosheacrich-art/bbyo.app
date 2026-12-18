@@ -80,7 +80,7 @@ export function Eventos({ jefe }: { jefe: Jefe }) {
                         <Insignia tono={TONO_ESTADO[e.estado]}>{ESTADOS[e.estado]}</Insignia>
                         <InsigniaAmbito jefe={jefe} chapterId={e.chapterId} />
                         {e.capa === 'global' ? <Insignia tono="acento">Internacional</Insignia> : null}
-                        {e.abierto ? <Insignia tono="lox">Abierto a nuevos</Insignia> : null}
+                        {e.abierto ? <Insignia tono="lox">Abierto a todos</Insignia> : <Insignia>Solo miembros</Insignia>}
                       </div>
                       <p className="mt-1.5 truncate text-[17px] font-extrabold tracking-[-0.02em] text-ink-title">{e.titulo}</p>
                       <p className="truncate text-[14px] text-ink-muted">
@@ -299,7 +299,7 @@ function FormularioEvento({ jefe, evento, onCerrar, onGuardado }: { jefe: Jefe; 
             <Campo etiqueta="Plazas" inputMode="numeric" value={v.plazas} onChange={(e) => pon('plazas', e.target.value)} error={errores.plazas} placeholder="Vacío = sin límite" />
           </div>
           <AreaTexto etiqueta="Descripción" value={v.descripcion} onChange={(e) => pon('descripcion', e.target.value)} error={errores.descripcion} maxLength={4000} rows={5} />
-          <Interruptor activo={v.abierto} onCambio={(a) => pon('abierto', a)} etiqueta="Abierto a nuevos" ayuda="Se enseña también a quien todavía no es miembro, en la portada de la app." />
+          <Interruptor activo={v.abierto} onCambio={(a) => pon('abierto', a)} etiqueta="Abierto a quien no es miembro" ayuda="Puede apuntarse cualquiera con cuenta aceptada. Sin marcar es solo para miembros: los demás lo ven con candado, sin el lugar y sin poder apuntarse." />
           <div className="flex flex-col gap-1.5">
             <p className="text-[13px] font-semibold text-ink-muted">Estado</p>
             <Segmentos

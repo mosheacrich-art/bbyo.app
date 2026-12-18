@@ -6,14 +6,18 @@ import { borrarSesion, leerSesion } from './sesion';
 
 /**
  * Estado de la cuenta en la app.
- * - `fuera`: sin sesión (parte pública).
+ * - `fuera`: sin sesión. No se ve nada: solo entrar o pedir una cuenta.
  * - `cambiar`: entró con la contraseña provisional; la API no da nada hasta que la cambie.
+ * - `pendiente`: ha pedido la cuenta y su board todavía no la ha aceptado; la API tampoco da nada.
  * - `dentro`: sesión válida, con todo lo de la pantalla de inicio.
  * Todo sale de la API: no hay modo demo ni datos de ejemplo dentro de la app.
  */
-type Estado = { fase: 'fuera' } | { fase: 'cambiar'; token: string } | { fase: 'dentro'; token: string; datos: Inicio };
+type Estado = { fase: 'fuera' } | { fase: 'cambiar'; token: string } | { fase: 'pendiente'; token: string; chapter: string | null } | { fase: 'dentro'; token: string; datos: Inicio };
 
-export type ResultadoEntrada = 'dentro' | 'cambiar' | 'sesion' | 'red';
+export type ResultadoEntrada = 'dentro' | 'cambiar' | 'pendiente' | 'sesion' | 'red';
+
+/** A qué pantalla lleva cada resultado de entrar. */
+export const destinoDe = (r: ResultadoEntrada | null) => (r === 'dentro' ? '/inicio' : r === 'cambiar' ? '/cambiar-password' : r === 'pendiente' ? '/pendiente' : '/login');
 
 type Contexto = {
   estado: Estado;
@@ -74,6 +78,11 @@ export function CuentaProvider({ children }: { children: ReactNode }) {
       setEstado({ fase: 'cambiar', token });
       return 'cambiar';
     }
+    if (r.error === 'pendiente') {
+      const yo = await api.yo(token);
+      setEstado({ fase: 'pendiente', token, chapter: yo.ok ? (yo.valor.chapter?.nombre ?? null) : null });
+      return 'pendiente';
+    }
     if (r.error === 'sesion') await borrarSesion();
     return r.error === 'sesion' ? 'sesion' : 'red';
   }, []);
@@ -90,11 +99,17 @@ export function CuentaProvider({ children }: { children: ReactNode }) {
 
   const recargar = useCallback(async () => {
     const e = estadoRef.current;
+    // Quien espera a que le acepten: en cuanto el board dice que sí, entra solo.
+    if (e.fase === 'pendiente') {
+      const r = await entrar(e.token);
+      if (r === 'sesion') setEstado({ fase: 'fuera' });
+      return;
+    }
     if (e.fase !== 'dentro') return;
     const r = await api.inicio(e.token);
     if (r.ok) setEstado((actual) => (actual.fase === 'dentro' ? { ...actual, datos: conservarImagenes(actual.datos, r.valor) } : actual));
-    else if (r.error === 'sesion' || r.error === 'cambiar') await cerrar();
-  }, [cerrar]);
+    else if (r.error === 'sesion' || r.error === 'cambiar' || r.error === 'pendiente') await cerrar();
+  }, [cerrar, entrar]);
 
   // Al volver a la app se refrescan los datos; con la app abierta, cada minuto: lo que publican los jefes llega solo.
   useEffect(() => {
@@ -154,7 +169,7 @@ export function useDatos(): Inicio & { token: string } {
   return useMemo(() => ({ ...estado.datos, token: estado.token }), [estado]);
 }
 
-/** El token si hay sesión, o null: para pantallas que valen con y sin ella (la ficha de un evento). */
+/** El token si hay sesión con acceso, o null. */
 export function useToken(): string | null {
   const { estado } = useCuenta();
   return estado.fase === 'dentro' ? estado.token : null;

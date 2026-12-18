@@ -26,6 +26,7 @@ const MARGEN = spacing.lg - 4;
 
 export default function Inicio() {
   const { yo, board, miembrosChapter, proximos, avisos, albumes } = useDatos();
+  const noMiembro = yo.acceso === 'usuario';
   const insets = useSafeAreaInsets();
   const lista = useRef<ComponentRef<typeof ScrollView>>(null);
   useSubirAlInicio(lista);
@@ -52,17 +53,15 @@ export default function Inicio() {
             <FondoMarca />
           </View>
           <View style={styles.barra}>
-            <Pressable onPress={() => router.navigate('/descubre')} accessibilityRole="button" accessibilityLabel={t.marca.completo} hitSlop={8}>
-              <Logotipo tono="claro" alto={26} />
-            </Pressable>
+            <Logotipo tono="claro" alto={26} />
             <View style={styles.acciones}>
-              <BotonIcono
+              {noMiembro ? null : <BotonIcono
                 tono="claro"
                 icono="bell"
                 etiqueta={sinLeer > 0 ? t.inicio.avisosSinLeer(sinLeer) : t.inicio.abrirAvisos}
                 insignia={sinLeer}
                 onPress={() => router.push('/avisos')}
-              />
+              />}
               <Pressable onPress={() => router.push('/perfil')} accessibilityRole="button" accessibilityLabel={t.inicio.abrirPerfil} hitSlop={4}>
                 <Avatar nombre={yo.nombre} apellidos={yo.nombre.split(' ')[1] ?? ''} tamano={44} tono="suave" />
               </Pressable>
@@ -76,7 +75,7 @@ export default function Inicio() {
             <View style={styles.chapterFila}>
               <View style={[styles.chapterPunto, { backgroundColor: yo.chapter?.color ?? colors.acento }]} />
               <Text style={styles.chapter}>
-                {yo.chapter ? `${yo.chapter.nombre} · ${yo.cargo ?? t.perfil.tipo[yo.tipo ?? 'miembro']}` : t.inicio.sinChapter}
+                {yo.chapter ? `${yo.chapter.nombre} · ${noMiembro ? t.perfil.usuario : (yo.cargo ?? t.perfil.tipo[yo.tipo ?? 'miembro'])}` : t.inicio.sinChapter}
               </Text>
             </View>
           </View>
@@ -88,6 +87,21 @@ export default function Inicio() {
             <Revelar retraso={120} style={styles.sobreCabecera}>
               {siguiente ? <Siguiente evento={siguiente} /> : <Tarjeta><Text style={styles.texto}>{t.inicio.sinNada}</Text></Tarjeta>}
             </Revelar>
+
+            {noMiembro ? (
+              <Revelar retraso={160}>
+                <Tarjeta onPress={() => router.push('/unete')} accessibilityLabel={t.inicio.noMiembro} style={styles.panel}>
+                  <View style={[styles.panelIcono, { backgroundColor: colors.lox }]}>
+                    <Feather name="lock" size={19} color={colors.white} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={styles.titular}>{t.inicio.noMiembro}</Text>
+                    <Text style={styles.texto}>{t.inicio.noMiembroTexto}</Text>
+                  </View>
+                  <Feather name="chevron-right" size={20} color={colors.inkMuted} />
+                </Tarjeta>
+              </Revelar>
+            ) : null}
 
             {voy.length > 0 ? (
               <Revelar retraso={200}>

@@ -7,6 +7,7 @@ import { PantallaPestana } from '@/components/PantallaPestana';
 import { Imagen } from '@/components/Imagen';
 import { Revelar } from '@/components/Revelar';
 import { Cargando, Vacio } from '@/components/Estado';
+import { SoloMiembros } from '@/components/SoloMiembros';
 import { api } from '@/lib/api';
 import { useDatos } from '@/lib/cuenta';
 import { fechaCorta } from '@/lib/fechas';
@@ -14,7 +15,8 @@ import { usePedir } from '@/lib/usePedir';
 
 /** Los álbumes que suben los boards desde el panel. */
 export default function Fotos() {
-  const { token } = useDatos();
+  const { token, yo } = useDatos();
+  const noMiembro = yo.acceso === 'usuario';
   const { estado, reintentar, refrescar } = usePedir(() => api.albumes(token), [token]);
   // Al volver a la pestaña se mira si hay álbumes nuevos, sin borrar lo que ya se ve.
   useFocusEffect(
@@ -26,7 +28,9 @@ export default function Fotos() {
 
   return (
     <PantallaPestana titulo={t.fotos.titulo}>
-      {estado.fase === 'cargando' ? (
+      {noMiembro ? (
+        <SoloMiembros icono="image" texto={t.fotos.soloMiembros} />
+      ) : estado.fase === 'cargando' ? (
         <Cargando />
       ) : estado.fase === 'error' ? (
         <Vacio icono="wifi-off" texto={t.comun.sinConexion} reintentar={reintentar} />

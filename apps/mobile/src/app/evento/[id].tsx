@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
@@ -14,21 +14,27 @@ import { BarraProgreso } from '@/components/BarraProgreso';
 import { Confeti } from '@/components/Confeti';
 import { FondoMarca } from '@/components/FondoMarca';
 import { Cargando, Vacio } from '@/components/Estado';
-import { Origen } from '@/components/TarjetaEvento';
+import { Candado, Origen } from '@/components/TarjetaEvento';
 import { api } from '@/lib/api';
 import { useCuenta } from '@/lib/cuenta';
 import { dia, fechaLarga, hora, mesCorto, precio, yaPaso } from '@/lib/fechas';
 import { usePedir } from '@/lib/usePedir';
 
-/** Ficha de un evento: el cartel en grande, los datos y, con sesión, apuntarse. Vale con y sin sesión (eventos abiertos). */
+/**
+ * Ficha de un evento: el cartel en grande, los datos y apuntarse. Solo con sesión.
+ * Un evento solo para miembros lo ve también quien no lo es, pero con candado: sin lugar y sin poder apuntarse.
+ */
 export default function FichaEvento() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const cuenta = useCuenta();
   const token = cuenta.estado.fase === 'dentro' ? cuenta.estado.token : null;
-  // Con sesión, el evento vive en los datos de la cuenta (cambia al momento al apuntarse); si no está ahí, se pide.
+  // El evento vive en los datos de la cuenta (cambia al momento al apuntarse); si no está ahí, se pide.
   const deLaCuenta = cuenta.estado.fase === 'dentro' ? cuenta.estado.datos.proximos.find((e) => e.id === id) : undefined;
-  const pedido = usePedir(() => api.evento(token, id), [token, id]);
+  const pedido = usePedir(async () => (token ? api.evento(token, id) : ({ ok: false, error: 'sesion' } as const)), [token, id]);
   const evento = deLaCuenta ?? (pedido.estado.fase === 'listo' ? pedido.estado.valor : null);
+
+  if (cuenta.estado.fase === 'fuera' && !cuenta.restaurada) return null;
+  if (cuenta.estado.fase !== 'dentro') return <Redirect href={cuenta.estado.fase === 'pendiente' ? '/pendiente' : cuenta.estado.fase === 'cambiar' ? '/cambiar-password' : '/login'} />;
 
   if (!evento) {
     return (
@@ -39,7 +45,7 @@ export default function FichaEvento() {
       </View>
     );
   }
-  return <Ficha evento={evento} conSesion={!!token} />;
+  return <Ficha evento={evento} />;
 }
 
 function Volver({ oscuro = false }: { oscuro?: boolean }) {
@@ -57,7 +63,7 @@ function Volver({ oscuro = false }: { oscuro?: boolean }) {
   );
 }
 
-function Ficha({ evento: e, conSesion }: { evento: Evento; conSesion: boolean }) {
+function Ficha({ evento: e }: { evento: Evento }) {
   const cuenta = useCuenta();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -103,7 +109,7 @@ function Ficha({ evento: e, conSesion }: { evento: Evento; conSesion: boolean })
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y } } }], { useNativeDriver: true })}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 140 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + (e.bloqueado ? 210 : 140) }}
       >
         {/* El cartel: al tirar hacia abajo crece; al subir, se queda un poco atrás */}
         <Animated.View
@@ -134,7 +140,7 @@ function Ficha({ evento: e, conSesion }: { evento: Evento; conSesion: boolean })
         <View style={styles.hoja}>
           <View style={styles.chips}>
             <Origen evento={e} />
-            {e.abierto ? <Text style={styles.chip}>{t.eventos.abierto}</Text> : null}
+            {e.abierto ? <Text style={styles.chip}>{t.eventos.abierto}</Text> : <Candado />}
             {e.estado === 'cancelado' ? <Text style={[styles.chip, styles.chipAlerta]}>{t.eventos.cancelado}</Text> : null}
           </View>
           <Text style={styles.titulo} accessibilityRole="header">
@@ -143,7 +149,7 @@ function Ficha({ evento: e, conSesion }: { evento: Evento; conSesion: boolean })
 
           <View style={styles.datos}>
             <Dato icono="calendar" etiqueta={t.eventos.cuando} valor={fechaLarga(e.inicio)} detalle={e.fin ? `${hora(e.inicio)} – ${hora(e.fin)}` : hora(e.inicio)} />
-            {e.lugar ? <Dato icono="map-pin" etiqueta={t.eventos.donde} valor={e.lugar} /> : null}
+            {e.bloqueado ? <Dato icono="lock" etiqueta={t.eventos.donde} valor={t.eventos.lugarMiembros} /> : e.lugar ? <Dato icono="map-pin" etiqueta={t.eventos.donde} valor={e.lugar} /> : null}
             <Dato icono="tag" etiqueta={t.eventos.precio} valor={precio(e.precioCentimos)} />
             {e.plazas !== null && libres !== null ? (
               <View>
@@ -155,7 +161,7 @@ function Ficha({ evento: e, conSesion }: { evento: Evento; conSesion: boolean })
             ) : null}
           </View>
 
-          {conSesion ? <Text style={styles.van}>{t.eventos.van(e.inscritos)}</Text> : null}
+          {e.bloqueado ? null : <Text style={styles.van}>{t.eventos.van(e.inscritos)}</Text>}
           {e.descripcion ? <Text style={styles.descripcion}>{e.descripcion}</Text> : null}
         </View>
       </Animated.ScrollView>
@@ -174,8 +180,19 @@ function Ficha({ evento: e, conSesion }: { evento: Evento; conSesion: boolean })
           <Text style={styles.estado}>{t.eventos.cancelado}</Text>
         ) : pasado ? (
           <Text style={styles.estado}>{t.eventos.pasado}</Text>
-        ) : !conSesion ? (
-          <Boton titulo={t.eventos.entraParaApuntarte} onPress={() => router.push('/login')} />
+        ) : e.bloqueado ? (
+          <View style={styles.bloqueado}>
+            <View style={styles.bloqueadoCabecera}>
+              <View style={styles.bloqueadoIcono}>
+                <Feather name="lock" size={17} color={colors.white} />
+              </View>
+              <View style={styles.datoTextos}>
+                <Text style={styles.bloqueadoTitulo}>{t.eventos.bloqueadoTitulo}</Text>
+                <Text style={styles.bloqueadoTexto}>{t.eventos.bloqueadoTexto}</Text>
+              </View>
+            </View>
+            <Boton titulo={t.eventos.hazteMiembro} onPress={() => router.push('/unete')} />
+          </View>
         ) : e.apuntado ? (
           <View style={styles.apuntado}>
             <Animated.View style={[styles.vas, { opacity: hecho, transform: [{ scale: hecho.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]} accessibilityLiveRegion="polite">
@@ -245,6 +262,11 @@ const styles = StyleSheet.create({
   pie: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.glassBar, borderTopWidth: 1, borderTopColor: colors.hairline, paddingHorizontal: spacing.lg, paddingTop: spacing.md, gap: spacing.sm },
   estado: { ...tipo.bodySemiBold, fontSize: fontSize.body, color: colors.inkMuted, textAlign: 'center', paddingVertical: spacing.md },
   apuntado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  bloqueado: { gap: spacing.sm + 4 },
+  bloqueadoCabecera: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  bloqueadoIcono: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.lox, alignItems: 'center', justifyContent: 'center' },
+  bloqueadoTitulo: { ...tipo.bodyBold, fontSize: fontSize.body, color: colors.inkTitle },
+  bloqueadoTexto: { ...tipo.body, fontSize: fontSize.caption + 1, lineHeight: 19, color: colors.inkMuted },
   vas: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.successSoft, borderRadius: radius.pill, paddingHorizontal: spacing.md + 2, minHeight: 54, flexShrink: 1 },
   vasTexto: { ...tipo.bodyBold, fontSize: fontSize.body, color: colors.success, flexShrink: 1 },
 });

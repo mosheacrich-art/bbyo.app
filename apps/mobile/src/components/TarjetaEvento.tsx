@@ -36,6 +36,16 @@ export function Origen({ evento, claro = false }: { evento: Evento; claro?: bool
   );
 }
 
+/** «Solo miembros», con su candado: el evento se ve, pero quien mira no puede apuntarse. */
+export function Candado({ claro = false }: { claro?: boolean }) {
+  return (
+    <View style={[styles.chipFila, claro ? styles.candadoClaro : styles.candado]}>
+      <Feather name="lock" size={11} color={claro ? colors.white : colors.lox} />
+      <Text style={[styles.chipTexto, { color: claro ? colors.white : colors.lox }]}>{t.eventos.soloMiembros}</Text>
+    </View>
+  );
+}
+
 /** Un evento en una lista: su cartel (o la fecha si no tiene), el título, cuándo y dónde. */
 export function TarjetaEvento({ evento: e }: { evento: Evento }) {
   return (
@@ -61,6 +71,7 @@ export function TarjetaEvento({ evento: e }: { evento: Evento }) {
           ) : (
             <Text style={styles.chip}>{precio(e.precioCentimos)}</Text>
           )}
+          {e.bloqueado ? <Candado /> : null}
           {e.plazas !== null && e.inscritos >= e.plazas && !e.apuntado ? <Text style={[styles.chip, styles.chipCancelado]}>{t.eventos.completo}</Text> : null}
         </View>
       </View>
@@ -81,10 +92,12 @@ const styles = StyleSheet.create({
   origenTexto: { ...tipo.bodyBold, fontSize: fontSize.micro + 1, letterSpacing: 0.3, color: colors.inkMuted, textTransform: 'uppercase' },
   titulo: { ...tipo.heading, fontSize: fontSize.body + 1, lineHeight: 21, letterSpacing: -0.3, color: colors.inkTitle },
   meta: { ...tipo.body, fontSize: fontSize.caption, color: colors.inkMuted },
-  pie: { flexDirection: 'row', gap: 6, marginTop: 2 },
+  pie: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 },
   chip: { ...tipo.bodySemiBold, fontSize: fontSize.micro + 1, color: colors.marca, backgroundColor: colors.suave, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3, overflow: 'hidden' },
   chipCancelado: { color: colors.lox, backgroundColor: colors.loxSuave },
   chipFila: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
   chipVas: { backgroundColor: colors.successSoft },
+  candado: { backgroundColor: colors.loxSuave },
+  candadoClaro: { backgroundColor: 'rgba(16,6,84,0.78)' },
   chipTexto: { ...tipo.bodySemiBold, fontSize: fontSize.micro + 1 },
 });

@@ -44,6 +44,10 @@ const u = {
   miembroBcn2: 'u-miembro-bcn-2',
   miembroMad: 'u-miembro-mad',
   bloqueado: 'u-bloqueado',
+  /** Cuenta aceptada por su board, pero que no es miembro. */
+  invitado: 'u-invitado',
+  /** Ha pedido la cuenta y nadie la ha aceptado todavía. */
+  pendiente: 'u-pendiente',
 };
 const bcn = '00000000-0000-4000-8000-000000000001';
 const mad = '00000000-0000-4000-8000-000000000002';
@@ -59,7 +63,7 @@ const ev = {
 const albumBcn = '00000000-0000-4000-8000-000000000021';
 
 const como = <T>(usuario: string, fn: (tx: Tx) => Promise<T>) => comoUsuario(api.db, usuario, fn);
-/** Sin usuario: lo que ve la parte pública de la app. */
+/** Sin usuario: la app ya no tiene parte pública. */
 const publico = <T>(fn: (tx: Tx) => Promise<T>) => api.db.transaction(fn);
 const falla = (p: Promise<unknown>) => expect(p).rejects.toThrow();
 const en = (dias: number) => new Date(Date.now() + dias * 86_400_000);
@@ -80,17 +84,19 @@ beforeAll(async () => {
   const usuario = (id: string, rol = 'miembro', bloqueado = false) =>
     dueno.query('insert into usuarios (id, nombre, email, rol, bloqueado) values ($1, $1, $2, $3, $4)', [id, `${id}@example.com`, rol, bloqueado]);
   await usuario(u.staff, 'admin');
-  for (const id of [u.regional, u.boardBcn, u.boardMad, u.miembroBcn, u.miembroBcn2, u.miembroMad]) await usuario(id);
+  for (const id of [u.regional, u.boardBcn, u.boardMad, u.miembroBcn, u.miembroBcn2, u.miembroMad, u.invitado, u.pendiente]) await usuario(id);
   await usuario(u.bloqueado, 'admin', true);
   await dueno.query(`insert into chapters (id, slug, nombre, ciudad) values ($1, 'bcn', 'Barcelona', 'Barcelona'), ($2, 'madrid', 'Madrid', 'Madrid')`, [bcn, mad]);
-  const miembro = (id: string, chapter: string | null, tipo: string) =>
-    dueno.query('insert into miembros (usuario_id, chapter_id, tipo) values ($1, $2, $3)', [id, chapter, tipo]);
+  const miembro = (id: string, chapter: string | null, tipo: string, estado = 'aprobado', verificado = true) =>
+    dueno.query('insert into miembros (usuario_id, chapter_id, tipo, estado, verificado) values ($1, $2, $3, $4, $5)', [id, chapter, tipo, estado, verificado]);
   await miembro(u.regional, null, 'regional');
   await miembro(u.boardBcn, bcn, 'board');
   await miembro(u.boardMad, mad, 'board');
   await miembro(u.miembroBcn, bcn, 'miembro');
   await miembro(u.miembroBcn2, bcn, 'miembro');
   await miembro(u.miembroMad, mad, 'miembro');
+  await miembro(u.invitado, bcn, 'miembro', 'aprobado', false);
+  await miembro(u.pendiente, bcn, 'miembro', 'pendiente', false);
   const evento = (id: string, capa: string, chapter: string | null, estado: string, extra: { abierto?: boolean; plazas?: number; inicio?: Date } = {}) =>
     dueno.query('insert into eventos (id, capa, chapter_id, titulo, inicio, estado, abierto, plazas) values ($1, $2, $3, $8, $4, $5, $6, $7)', [
       id,
@@ -140,15 +146,14 @@ describe('usuario de la API', () => {
   });
 });
 
-describe('parte pública (sin sesión)', () => {
-  it('ve chapters, portada, ajustes, enlaces y solo los eventos abiertos publicados', async () => {
+describe('sin sesión', () => {
+  it('solo ve el nombre de los chapters (hace falta para pedir la cuenta): ni eventos, ni portada, ni enlaces', async () => {
     await publico(async (tx) => {
       expect(await tx.select().from(chapters)).toHaveLength(2);
-      expect(await tx.select().from(portadaFotos)).toHaveLength(1);
-      expect(await tx.select().from(ajustes)).toHaveLength(1);
-      expect(await tx.select().from(enlaces)).toHaveLength(1);
-      const vistos = await tx.select({ id: eventos.id }).from(eventos);
-      expect(vistos.map((e) => e.id)).toEqual([ev.bcnAbierto]);
+      expect(await tx.select().from(eventos)).toHaveLength(0);
+      expect(await tx.select().from(portadaFotos)).toHaveLength(0);
+      expect(await tx.select().from(ajustes)).toHaveLength(0);
+      expect(await tx.select().from(enlaces)).toHaveLength(0);
     });
   });
 
@@ -167,14 +172,91 @@ describe('parte pública (sin sesión)', () => {
     await falla(publico((tx) => tx.insert(eventos).values({ capa: 'regional', titulo: 'x', inicio: en(3) })));
     await falla(publico((tx) => tx.insert(portadaFotos).values({ clave: 'x.jpg' })));
     await falla(publico((tx) => tx.insert(inscripciones).values({ eventoId: ev.bcnAbierto, usuarioId: u.miembroBcn })));
+    await falla(publico((tx) => tx.insert(miembros).values({ usuarioId: u.bloqueado, chapterId: bcn, tipo: 'miembro', estado: 'pendiente' })));
   });
 
   it('una cuenta bloqueada ve lo mismo que alguien sin sesión, aunque fuera staff', async () => {
     await como(u.bloqueado, async (tx) => {
-      expect(await tx.select().from(eventos)).toHaveLength(1);
+      expect(await tx.select().from(eventos)).toHaveLength(0);
       expect(await tx.select().from(miembros)).toHaveLength(0);
     });
     await falla(como(u.bloqueado, (tx) => tx.insert(chapters).values({ slug: 'x', nombre: 'x', ciudad: 'x' })));
+  });
+});
+
+describe('cuenta pendiente (pedida, sin aceptar)', () => {
+  it('solo ve su propia ficha: ni eventos, ni fotos, ni avisos, ni toolbox, ni enlaces', async () => {
+    await como(u.pendiente, async (tx) => {
+      expect((await tx.select({ id: miembros.usuarioId }).from(miembros)).map((m) => m.id)).toEqual([u.pendiente]);
+      expect(await tx.select().from(eventos)).toHaveLength(0);
+      expect(await tx.select().from(albumes)).toHaveLength(0);
+      expect(await tx.select().from(fotos)).toHaveLength(0);
+      expect(await tx.select().from(avisos)).toHaveLength(0);
+      expect(await tx.select().from(recursos)).toHaveLength(0);
+      expect(await tx.select().from(enlaces)).toHaveLength(0);
+    });
+  });
+
+  it('no se apunta a nada, ni siquiera a un evento abierto, y no se acepta a sí misma', async () => {
+    await falla(como(u.pendiente, (tx) => tx.insert(inscripciones).values({ eventoId: ev.bcnAbierto, usuarioId: u.pendiente })));
+    const r = await como(u.pendiente, (tx) => tx.update(miembros).set({ estado: 'aprobado', verificado: true }).where(eq(miembros.usuarioId, u.pendiente)).returning());
+    expect(r).toHaveLength(0);
+  });
+
+  it('la solicitud solo puede nacer pendiente y sin verificar', async () => {
+    await dueno.query(`insert into usuarios (id, nombre, email) values ('u-nuevo', 'Nuevo', 'u-nuevo@example.com')`);
+    await falla(comoSistema(api.db, (tx) => tx.insert(miembros).values({ usuarioId: 'u-nuevo', chapterId: bcn, tipo: 'miembro', estado: 'aprobado' })));
+    await falla(comoSistema(api.db, (tx) => tx.insert(miembros).values({ usuarioId: 'u-nuevo', chapterId: bcn, tipo: 'miembro', estado: 'pendiente', verificado: true })));
+    await falla(comoSistema(api.db, (tx) => tx.insert(miembros).values({ usuarioId: 'u-nuevo', chapterId: bcn, tipo: 'board', estado: 'pendiente' })));
+    await comoSistema(api.db, (tx) => tx.insert(miembros).values({ usuarioId: 'u-nuevo', chapterId: bcn, tipo: 'miembro', estado: 'pendiente' }));
+    await dueno.query(`delete from usuarios where id = 'u-nuevo'`);
+  });
+
+  it('la acepta el board de su chapter (como miembro o no), no el de otro', async () => {
+    const ajeno = await como(u.boardMad, (tx) => tx.update(miembros).set({ estado: 'aprobado' }).where(eq(miembros.usuarioId, u.pendiente)).returning());
+    expect(ajeno).toHaveLength(0);
+    const suyo = await como(u.boardBcn, (tx) => tx.update(miembros).set({ estado: 'aprobado', verificado: true }).where(eq(miembros.usuarioId, u.pendiente)).returning());
+    expect(suyo).toHaveLength(1);
+    expect((await como(u.pendiente, (tx) => tx.select().from(albumes))).length).toBe(1);
+    await dueno.query(`update miembros set estado = 'pendiente', verificado = false where usuario_id = $1`, [u.pendiente]);
+  });
+});
+
+describe('usuario aceptado que no es miembro', () => {
+  it('ve los eventos publicados, también los que son solo para miembros', async () => {
+    const vistos = await como(u.invitado, (tx) => tx.select({ id: eventos.id }).from(eventos));
+    expect(vistos.map((e) => e.id)).toContain(ev.bcnPublicado);
+    expect(vistos.map((e) => e.id)).toContain(ev.bcnAbierto);
+    expect(vistos.map((e) => e.id)).not.toContain(ev.bcnBorrador);
+  });
+
+  it('se apunta a un evento abierto, pero no a uno solo para miembros', async () => {
+    await como(u.invitado, (tx) => tx.insert(inscripciones).values({ eventoId: ev.bcnAbierto, usuarioId: u.invitado }));
+    await falla(como(u.invitado, (tx) => tx.insert(inscripciones).values({ eventoId: ev.bcnPublicado, usuarioId: u.invitado })));
+  });
+
+  it('una inscripción cancelada a un evento de miembros no se recupera si ya no lo es', async () => {
+    await dueno.query(`insert into inscripciones (evento_id, usuario_id, estado) values ($1, $2, 'cancelada')`, [ev.madPublicado, u.invitado]);
+    await falla(como(u.invitado, (tx) => tx.update(inscripciones).set({ estado: 'confirmada' }).where(eq(inscripciones.usuarioId, u.invitado))));
+    await dueno.query(`delete from inscripciones where usuario_id = $1`, [u.invitado]);
+  });
+
+  it('no ve fotos, avisos ni toolbox', async () => {
+    await como(u.invitado, async (tx) => {
+      expect(await tx.select().from(albumes)).toHaveLength(0);
+      expect(await tx.select().from(fotos)).toHaveLength(0);
+      expect(await tx.select().from(avisos)).toHaveLength(0);
+      expect(await tx.select().from(recursos)).toHaveLength(0);
+    });
+  });
+
+  it('en cuanto su board lo verifica como miembro, se apunta a todo; él solo no puede verificarse', async () => {
+    const solo = await como(u.invitado, (tx) => tx.update(miembros).set({ verificado: true }).where(eq(miembros.usuarioId, u.invitado)).returning());
+    expect(solo).toHaveLength(0);
+    await como(u.boardBcn, (tx) => tx.update(miembros).set({ verificado: true }).where(eq(miembros.usuarioId, u.invitado)));
+    await como(u.invitado, (tx) => tx.insert(inscripciones).values({ eventoId: ev.bcnPublicado, usuarioId: u.invitado }));
+    await dueno.query(`delete from inscripciones where usuario_id = $1`, [u.invitado]);
+    await dueno.query(`update miembros set verificado = false where usuario_id = $1`, [u.invitado]);
   });
 });
 

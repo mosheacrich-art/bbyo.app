@@ -12,9 +12,9 @@ import { Avatar } from '@/components/Avatar';
 import { Aviso } from '@/components/Aviso';
 import { Revelar } from '@/components/Revelar';
 import { Cargando, Vacio } from '@/components/Estado';
+import { SoloMiembros } from '@/components/SoloMiembros';
 import { api, API_URL } from '@/lib/api';
 import { useDatos } from '@/lib/cuenta';
-import { usePortada } from '@/lib/portada';
 import { usePedir } from '@/lib/usePedir';
 
 type Icono = keyof typeof Feather.glyphMap;
@@ -24,8 +24,8 @@ const iconoDe = (r: Recurso): Icono =>
 
 /** Todo lo demás: el toolbox (materiales que suben los jefes), los enlaces de BBYO y la cuenta. */
 export default function Mas() {
-  const { token, yo } = useDatos();
-  const { portada } = usePortada();
+  const { token, yo, enlaces } = useDatos();
+  const noMiembro = yo.acceso === 'usuario';
   const { estado, reintentar, refrescar } = usePedir(() => api.toolbox(token), [token]);
   const [error, setError] = useState(false);
   const [abriendo, setAbriendo] = useState<string | null>(null);
@@ -66,7 +66,7 @@ export default function Mas() {
           <Avatar nombre={yo.nombre} apellidos={yo.nombre.split(' ')[1] ?? ''} tamano={52} />
           <View style={styles.flex}>
             <Text style={styles.nombre}>{yo.nombre}</Text>
-            <Text style={styles.texto}>{[yo.chapter?.nombre, yo.cargo ?? t.perfil.tipo[yo.tipo ?? 'miembro']].filter(Boolean).join(' · ')}</Text>
+            <Text style={styles.texto}>{[yo.chapter?.nombre, noMiembro ? t.perfil.usuario : (yo.cargo ?? t.perfil.tipo[yo.tipo ?? 'miembro'])].filter(Boolean).join(' · ')}</Text>
           </View>
           <Feather name="chevron-right" size={20} color={colors.inkMuted} />
         </Tarjeta>
@@ -87,11 +87,28 @@ export default function Mas() {
         </Revelar>
       ) : null}
 
+      {noMiembro ? (
+        <Revelar retraso={70}>
+          <Tarjeta onPress={() => router.push('/unete')} accessibilityLabel={t.mas.serMiembro} style={styles.panel}>
+            <View style={styles.panelIcono}>
+              <Feather name="star" size={20} color={colors.marcaOscura} />
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.panelTitulo}>{t.mas.serMiembro}</Text>
+              <Text style={styles.panelTexto}>{t.mas.serMiembroTexto}</Text>
+            </View>
+            <Feather name="chevron-right" size={20} color={colors.suave} />
+          </Tarjeta>
+        </Revelar>
+      ) : null}
+
       {error ? <Aviso texto={t.mas.errorAbrir} /> : null}
 
       <Revelar retraso={140}>
         <SeccionTitulo titulo={t.mas.toolbox} />
-        {estado.fase === 'cargando' ? (
+        {noMiembro ? (
+          <SoloMiembros icono="folder" texto={t.mas.toolboxMiembros} />
+        ) : estado.fase === 'cargando' ? (
           <Cargando />
         ) : estado.fase === 'error' ? (
           <Vacio icono="wifi-off" texto={t.comun.sinConexion} reintentar={reintentar} />
@@ -132,11 +149,11 @@ export default function Mas() {
         )}
       </Revelar>
 
-      {portada.enlaces.length > 0 ? (
+      {enlaces.length > 0 ? (
         <Revelar>
           <SeccionTitulo titulo={t.mas.enlaces} />
           <Tarjeta style={styles.lista}>
-            {portada.enlaces.map((e, i) => (
+            {enlaces.map((e, i) => (
               <Pressable
                 key={e.id}
                 onPress={() => Linking.openURL(e.url).catch(() => setError(true))}

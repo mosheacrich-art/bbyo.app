@@ -4,7 +4,7 @@ import type { Evento } from '@bbyo/shared';
 import { colors, fontSize, radius, shadow, spacing, tipo } from '@bbyo/theme';
 import { t } from '@bbyo/i18n';
 import { Imagen } from '@/components/Imagen';
-import { abrirEvento, colorDe, Origen } from '@/components/TarjetaEvento';
+import { abrirEvento, Candado, colorDe, Origen } from '@/components/TarjetaEvento';
 import { cuando } from '@/lib/fechas';
 
 /** Carteles en fila, de borde a borde: se deslizan de lado. `margen` es el margen lateral de la pantalla. */
@@ -42,6 +42,10 @@ export function CarruselEventos({ eventos, margen }: { eventos: Evento[]; margen
               <Feather name="check" size={12} color={colors.white} />
               <Text style={styles.vasTexto}>{t.eventos.apuntado}</Text>
             </View>
+          ) : e.bloqueado ? (
+            <View style={styles.candado}>
+              <Candado claro />
+            </View>
           ) : null}
         </Pressable>
       ))}
@@ -60,5 +64,6 @@ const styles = StyleSheet.create({
   titulo: { ...tipo.heading, fontSize: fontSize.body, letterSpacing: -0.3, color: colors.inkTitle },
   meta: { ...tipo.body, fontSize: fontSize.caption, color: colors.inkMuted },
   vas: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.success, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 4 },
+  candado: { position: 'absolute', top: 10, left: 10 },
   vasTexto: { ...tipo.bodyBold, fontSize: fontSize.micro, color: colors.white },
 });

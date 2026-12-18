@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { CalendarDays, FolderOpen, Images, LayoutDashboard, LogOut, Megaphone, Menu, Settings, Smartphone, Users, type LucideIcon } from 'lucide-react';
+import { CalendarDays, FolderOpen, Images, LayoutDashboard, LogOut, Megaphone, Menu, Settings, Users, type LucideIcon } from 'lucide-react';
 import type { Yo } from '@bbyo/shared';
 import { api, ErrorApi, sesion, type Jefe } from './api';
 import { CambiarPassword, Entrar, SinPermiso } from './Acceso';
@@ -12,11 +12,10 @@ import { Eventos } from './pantallas/Eventos';
 import { Fotos } from './pantallas/Fotos';
 import { Toolbox } from './pantallas/Toolbox';
 import { Avisos } from './pantallas/Avisos';
-import { Portada } from './pantallas/Portada';
 import { Personas } from './pantallas/Personas';
 import { Ajustes } from './pantallas/Ajustes';
 
-type Seccion = 'resumen' | 'eventos' | 'fotos' | 'toolbox' | 'avisos' | 'personas' | 'portada' | 'ajustes';
+type Seccion = 'resumen' | 'eventos' | 'fotos' | 'toolbox' | 'avisos' | 'personas' | 'ajustes';
 type Entrada = { id: Seccion; texto: string; icono: LucideIcon; solo?: 'nacional' };
 
 const SECCIONES: Entrada[] = [
@@ -26,7 +25,6 @@ const SECCIONES: Entrada[] = [
   { id: 'toolbox', texto: 'Toolbox', icono: FolderOpen },
   { id: 'avisos', texto: 'Avisos', icono: Megaphone },
   { id: 'personas', texto: 'Personas', icono: Users },
-  { id: 'portada', texto: 'Portada', icono: Smartphone, solo: 'nacional' },
   { id: 'ajustes', texto: 'Ajustes', icono: Settings, solo: 'nacional' },
 ];
 
@@ -113,7 +111,6 @@ function Panel({ jefe, salir, recargarJefe }: { jefe: Jefe; salir: () => void; r
     toolbox: <Toolbox jefe={jefe} />,
     avisos: <Avisos jefe={jefe} />,
     personas: <Personas jefe={jefe} />,
-    portada: <Portada jefe={jefe} />,
     ajustes: <Ajustes jefe={jefe} alCambiarChapters={recargarJefe} />,
   };
 

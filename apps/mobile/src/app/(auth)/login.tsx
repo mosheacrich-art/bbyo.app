@@ -13,11 +13,11 @@ import { Boton } from '@/components/Boton';
 import { Aviso } from '@/components/Aviso';
 import { api } from '@/lib/api';
 import { guardarSesion } from '@/lib/sesion';
-import { useCuenta } from '@/lib/cuenta';
+import { destinoDe, useCuenta } from '@/lib/cuenta';
 
 /**
- * Entrar. Sin registro: la cuenta la crea el board del chapter y da a cada persona su correo y una contraseña
- * provisional, que tendrá que cambiar al entrar.
+ * La primera pantalla de la app: sin cuenta no se ve nada de BBYO. Se entra, o se pide una cuenta
+ * (que el board del chapter tiene que aceptar).
  */
 export default function Login() {
   const cuenta = useCuenta();
@@ -55,8 +55,7 @@ export default function Login() {
     const r = await cuenta.entrar(res.valor);
     setCargando(false);
     setPassword('');
-    if (r === 'dentro') router.replace('/inicio');
-    else if (r === 'cambiar') router.replace('/cambiar-password');
+    if (r === 'dentro' || r === 'cambiar' || r === 'pendiente') router.replace(destinoDe(r));
     else setErrorGeneral(r === 'sesion' ? t.login.sesionCaducada : t.login.errorGenerico);
   }
 
@@ -125,12 +124,11 @@ export default function Login() {
 
             <Boton titulo={t.login.entrar} tituloCargando={t.login.entrando} cargando={cargando} onPress={entrar} />
 
-            <Boton
-              variante="texto"
-              titulo={t.login.verSinEntrar}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/descubre'))}
-              style={{ alignSelf: 'center' }}
-            />
+            <View style={styles.sinCuenta}>
+              <Text style={styles.sinCuentaTexto}>{t.login.sinCuenta}</Text>
+              <Boton variante="texto" titulo={t.login.crearCuenta} onPress={() => router.push('/registro')} />
+            </View>
+            <Text style={styles.privado}>{t.login.privado}</Text>
           </ScrollView>
         </Animated.View>
       </KeyboardAvoidingView>
@@ -145,4 +143,7 @@ const styles = StyleSheet.create({
   formulario: { paddingHorizontal: spacing.lg + 4, paddingTop: spacing.xl, gap: spacing.md + 4 },
   titulo: { ...tipo.heading, fontSize: fontSize.title, lineHeight: 34, letterSpacing: -0.6, color: colors.inkTitle, marginBottom: spacing.xs },
   olvidada: { alignSelf: 'flex-end', marginTop: spacing.xs },
+  sinCuenta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', columnGap: spacing.sm },
+  sinCuentaTexto: { ...tipo.body, fontSize: fontSize.body, color: colors.inkMuted },
+  privado: { ...tipo.body, fontSize: fontSize.caption, color: colors.inkMuted, textAlign: 'center', marginTop: -spacing.sm },
 });

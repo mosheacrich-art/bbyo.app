@@ -29,8 +29,8 @@ const t = initTRPC.context<Contexto>().create();
 export const router = t.router;
 
 /**
- * Sin sesión obligatoria. Expone `datos(fn)`: con sesión, las consultas van a nombre de esa persona; sin ella,
- * sin usuario, y la base de datos solo deja ver lo público. Así es imposible saltarse los permisos por descuido.
+ * Sin sesión obligatoria: solo para pedir una cuenta (y la lista de chapters que hace falta para pedirla).
+ * La app no tiene parte pública: sin usuario, la base de datos no deja ver nada más.
  */
 export const publico = t.procedure.use(({ ctx, next }) => {
   const usuarioId = ctx.sesion?.user.id ?? null;
@@ -46,10 +46,15 @@ export const sesionIniciada = t.procedure.use(({ ctx, next }) => {
   return next({ ctx: { usuario, datos } });
 });
 
-/** Todo lo demás: con sesión y ya sin contraseña provisional pendiente de cambiar. */
-export const conSesion = sesionIniciada.use(({ ctx, next }) => {
+/**
+ * Todo lo demás: con sesión, sin contraseña provisional pendiente de cambiar y con la cuenta aceptada por su board.
+ * `esMiembro` dice si además es miembro (lo decide la base de datos); quien no lo es ve menos cosas.
+ */
+export const conSesion = sesionIniciada.use(async ({ ctx, next }) => {
   if (ctx.usuario.cambiarPassword) throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'CAMBIAR_PASSWORD' });
-  return next();
+  const r = await ctx.datos((tx) => tx.execute<{ dentro: boolean; miembro: boolean }>(sql`select con_sesion() as dentro, es_miembro() as miembro`));
+  if (!r.rows[0]?.dentro) throw new TRPCError({ code: 'FORBIDDEN', message: 'PENDIENTE' });
+  return next({ ctx: { esMiembro: !!r.rows[0].miembro } });
 });
 
 export type Ambito = { staff: boolean; nacional: boolean; chapterId: string | null };

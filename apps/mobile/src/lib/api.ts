@@ -1,13 +1,13 @@
 import { Platform } from 'react-native';
-import type { Album, Aviso, CambiarPasswordInput, Evento, Foto, Inicio, LoginInput, Portada, Recurso, Yo } from '@bbyo/shared';
+import type { Album, Aviso, CambiarPasswordInput, Evento, Foto, Inicio, LoginInput, Recurso, RegistroInput, Yo } from '@bbyo/shared';
 
 /**
  * Cliente de la API para la app (Better Auth + tRPC por HTTP).
  *
  * - Login con correo y contraseña: la API devuelve un token de sesión revocable (cabecera `set-auth-token`).
  *   La contraseña nunca se guarda: solo el token (ver `sesion.ts`).
- * - Sin registro: las cuentas las dan los chapters con una contraseña provisional, y la API bloquea todo con
- *   `CAMBIAR_PASSWORD` hasta que se cambia.
+ * - La app no tiene parte pública. Una cuenta se pide desde aquí (queda pendiente y la API responde `PENDIENTE` a todo
+ *   hasta que su board la acepta) o la da el chapter con una contraseña provisional (`CAMBIAR_PASSWORD` hasta que se cambia).
  * - Los mensajes de error no distinguen si el correo existe.
  */
 
@@ -19,8 +19,8 @@ export const API_URL = (process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'web
 
 const ESPERA_MS = 20_000;
 
-/** credenciales: correo o contraseña mal · sesion: el token ya no vale · cambiar: falta cambiar la provisional · red: sin conexión o fallo del servidor. */
-export type ErrorApi = 'credenciales' | 'sesion' | 'cambiar' | 'password_actual' | 'no_admite' | 'no_encontrado' | 'red';
+/** credenciales: correo o contraseña mal · sesion: el token ya no vale · cambiar: falta cambiar la provisional · pendiente: su board no ha aceptado la cuenta · red: sin conexión o fallo del servidor. */
+export type ErrorApi = 'credenciales' | 'sesion' | 'cambiar' | 'pendiente' | 'password_actual' | 'no_admite' | 'no_encontrado' | 'demasiadas' | 'red';
 export type Resultado<T> = { ok: true; valor: T } | { ok: false; error: ErrorApi };
 
 type RespuestaTrpc<T> = { result?: { data: T }; error?: { message?: string } };
@@ -49,8 +49,10 @@ async function leer<T>(res: Response | null): Promise<Resultado<T>> {
   if (res.ok && cuerpo.result) return { ok: true, valor: cuerpo.result.data };
   if (res.status === 401) return { ok: false, error: 'sesion' };
   if (res.status === 404) return { ok: false, error: 'no_encontrado' };
+  if (res.status === 429) return { ok: false, error: 'demasiadas' };
   const mensaje = cuerpo.error?.message;
   if (mensaje === 'CAMBIAR_PASSWORD') return { ok: false, error: 'cambiar' };
+  if (mensaje === 'PENDIENTE') return { ok: false, error: 'pendiente' };
   if (mensaje === 'PASSWORD_ACTUAL_INCORRECTA') return { ok: false, error: 'password_actual' };
   if (mensaje === 'NO_ADMITE') return { ok: false, error: 'no_admite' };
   return { ok: false, error: 'red' };
@@ -77,12 +79,15 @@ export const api = {
     await pedir('/api/auth/sign-out', { metodo: 'POST', token, cuerpo: {} });
   },
 
-  portada: () => consulta<Portada>('portada', null),
+  /** Lo único que se puede pedir sin sesión: los chapters (para elegir el suyo) y la cuenta. */
+  chaptersRegistro: () => consulta<{ id: string; nombre: string }[]>('registro.chapters', null),
+  pedirCuenta: (input: RegistroInput) => mutacion<{ ok: true }>('registro.crear', null, input),
+
   yo: (token: string) => consulta<Yo>('yo', token),
   cambiarPassword: (token: string, input: CambiarPasswordInput) => mutacion<{ ok: true }>('cuenta.cambiarPassword', token, input),
   inicio: (token: string) => consulta<Inicio>('inicio', token),
 
-  evento: (token: string | null, id: string) => consulta<Evento>('eventos.ver', token, { id }),
+  evento: (token: string, id: string) => consulta<Evento>('eventos.ver', token, { id }),
   apuntarse: (token: string, id: string) => mutacion<{ ok: true }>('eventos.apuntarse', token, { id }),
   cancelar: (token: string, id: string) => mutacion<{ ok: true }>('eventos.cancelar', token, { id }),
 

@@ -8,7 +8,7 @@ import { Campo } from '@/components/Campo';
 import { Boton } from '@/components/Boton';
 import { Aviso } from '@/components/Aviso';
 import { api } from '@/lib/api';
-import { useCuenta } from '@/lib/cuenta';
+import { destinoDe, useCuenta } from '@/lib/cuenta';
 
 /**
  * Primer acceso: se entra con la contraseña provisional que ha dado el chapter y elige la suya.
@@ -25,7 +25,7 @@ export default function CambiarPassword() {
   const nuevaRef = useRef<TextInputInstance>(null);
   const repetirRef = useRef<TextInputInstance>(null);
 
-  if (cuenta.estado.fase !== 'cambiar') return <Redirect href={cuenta.estado.fase === 'dentro' ? '/inicio' : '/login'} />;
+  if (cuenta.estado.fase !== 'cambiar') return <Redirect href={cuenta.estado.fase === 'dentro' ? '/inicio' : cuenta.estado.fase === 'pendiente' ? '/pendiente' : '/login'} />;
   const { token } = cuenta.estado;
 
   const limpiar = (campo: string) => {
@@ -53,7 +53,7 @@ export default function CambiarPassword() {
     }
     const r = await cuenta.entrar(token);
     setCargando(false);
-    if (r === 'dentro') router.replace('/inicio');
+    if (r === 'dentro' || r === 'pendiente') router.replace(destinoDe(r));
     else setErrorGeneral(t.cambiarPassword.errorGenerico);
   }
 

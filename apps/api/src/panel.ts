@@ -25,6 +25,8 @@ import {
   portadaTextosSchema,
   prepararSubidaSchema,
   recursoSchema,
+  resolverSolicitudSchema,
+  verificarSchema,
   type AlbumPanel,
   type Asistente,
   type AvisoPanel,
@@ -116,12 +118,13 @@ export const panelRouter = router({
       const [pendientes] = await tx.select({ n: count() }).from(fotos).where(eq(fotos.estado, 'pendiente'));
       const porChapter = await Promise.all(
         mios.map(async (c) => {
-          const [m] = await tx.select({ n: count() }).from(miembros).where(and(eq(miembros.chapterId, c.id), inArray(miembros.tipo, ['miembro', 'board'])));
+          const [m] = await tx.select({ n: count() }).from(miembros).where(and(eq(miembros.chapterId, c.id), inArray(miembros.tipo, ['miembro', 'board']), eq(miembros.estado, 'aprobado'), eq(miembros.verificado, true)));
           const [e] = await tx.select({ n: count() }).from(eventos).where(and(eq(eventos.chapterId, c.id), gte(eventos.inicio, ahora), eq(eventos.estado, 'publicado')));
           return { id: c.id, nombre: c.nombre, color: c.color, miembros: m?.n ?? 0, proximos: e?.n ?? 0 };
         }),
       );
-      return { chapters: porChapter, proximos: await eventosPanel(tx, ctx.almacen, proximos), fotosPendientes: pendientes?.n ?? 0, borradores: borradores?.n ?? 0 };
+      const [solicitudes] = await tx.select({ n: count() }).from(miembros).where(eq(miembros.estado, 'pendiente'));
+      return { chapters: porChapter, proximos: await eventosPanel(tx, ctx.almacen, proximos), fotosPendientes: pendientes?.n ?? 0, borradores: borradores?.n ?? 0, solicitudes: solicitudes?.n ?? 0 };
     }),
   ),
 
@@ -483,7 +486,8 @@ export const panelRouter = router({
         const columnas = { id: usuarios.id, nombre: usuarios.name, email: usuarios.email, bloqueado: usuarios.banned, cambiar: usuarios.cambiarPassword };
         const filas = await tx.select({ u: columnas, m: miembros }).from(miembros).innerJoin(usuarios, eq(usuarios.id, miembros.usuarioId)).orderBy(asc(usuarios.name));
         const staff = ctx.ambito.staff ? await tx.select(columnas).from(usuarios).where(eq(usuarios.role, 'admin')).orderBy(asc(usuarios.name)) : [];
-        const persona = (u: (typeof filas)[number]['u'], resto: Pick<PersonaPanel, 'tipo' | 'chapterId' | 'cargo'>): PersonaPanel => ({
+        type Ficha = Pick<PersonaPanel, 'tipo' | 'chapterId' | 'cargo' | 'estado' | 'verificado' | 'nacimiento' | 'referencia' | 'alta'>;
+        const persona = (u: (typeof filas)[number]['u'], resto: Ficha): PersonaPanel => ({
           usuarioId: u.id,
           nombre: u.nombre,
           email: u.email,
@@ -493,8 +497,21 @@ export const panelRouter = router({
           ...resto,
         });
         return [
-          ...staff.map((u) => persona(u, { tipo: 'staff', chapterId: null, cargo: null })),
-          ...filas.filter((f) => !staff.some((s) => s.id === f.u.id)).map((f) => persona(f.u, { tipo: f.m.tipo, chapterId: f.m.chapterId, cargo: f.m.cargo })),
+          ...staff.map((u) => persona(u, { tipo: 'staff', chapterId: null, cargo: null, estado: 'aprobado', verificado: true, nacimiento: null, referencia: '', alta: null })),
+          ...filas
+            .filter((f) => !staff.some((s) => s.id === f.u.id))
+            .map((f) =>
+              persona(f.u, {
+                tipo: f.m.tipo,
+                chapterId: f.m.chapterId,
+                cargo: f.m.cargo,
+                estado: f.m.estado,
+                verificado: f.m.verificado || f.m.tipo === 'board' || f.m.tipo === 'regional',
+                nacimiento: f.m.nacimiento,
+                referencia: f.m.referencia,
+                alta: f.m.creadoEn.toISOString(),
+              }),
+            ),
         ];
       }),
     ),
@@ -519,7 +536,7 @@ export const panelRouter = router({
       try {
         await c.internalAdapter.updateUser(id, { cambiarPassword: true, accesoDesde: new Date() });
         await ctx.datos(async (tx) => {
-          if (input.tipo !== 'staff') await tx.insert(miembros).values({ usuarioId: id, chapterId: input.chapterId, tipo: input.tipo, cargo: input.cargo || null });
+          if (input.tipo !== 'staff') await tx.insert(miembros).values({ usuarioId: id, chapterId: input.chapterId, tipo: input.tipo, cargo: input.cargo || null, verificado: input.verificado });
           await registrar(tx, ctx.usuario.id, ctx.ip, { accion: 'crear_persona', objetoTipo: 'usuario', objetoId: id, detalle: { tipo: input.tipo, chapterId: input.chapterId } });
         });
       } catch {
@@ -534,11 +551,58 @@ export const panelRouter = router({
         ctx.datos(async (tx) => {
           const [r] = await tx
             .update(miembros)
-            .set({ tipo: input.tipo, chapterId: input.chapterId, cargo: input.cargo || null })
+            .set({ tipo: input.tipo, chapterId: input.chapterId, cargo: input.cargo || null, verificado: input.verificado })
             .where(eq(miembros.usuarioId, input.usuarioId))
             .returning({ id: miembros.usuarioId });
           exigirFila(r);
           await registrar(tx, ctx.usuario.id, ctx.ip, { accion: 'editar_persona', objetoTipo: 'usuario', objetoId: input.usuarioId, detalle: { tipo: input.tipo, chapterId: input.chapterId } });
+          return { ok: true };
+        }),
+      ),
+    ),
+
+    /**
+     * Responder a una cuenta pedida desde la app. Aceptarla es decir, en el mismo paso, si es miembro o no.
+     * Rechazarla borra la cuenta y lo que escribió: no se guardan datos de quien no entra.
+     * Solo «encuentra» la solicitud quien puede gestionarla (RLS): el board de ese chapter, el de España o el staff.
+     */
+    resolver: deJefe.input(resolverSolicitudSchema).mutation(async ({ ctx, input }) => {
+      const c = await ctx.auth.$context;
+      if (input.decision === 'rechazar') {
+        await exigirGestion(ctx, input.usuarioId);
+        const [m] = await ctx.datos((tx) => tx.select({ estado: miembros.estado }).from(miembros).where(eq(miembros.usuarioId, input.usuarioId)));
+        if (m?.estado !== 'pendiente') throw new TRPCError({ code: 'CONFLICT', message: 'YA_RESUELTA' });
+        await ctx.datos((tx) => registrar(tx, ctx.usuario.id, ctx.ip, { accion: 'rechazar_solicitud', objetoTipo: 'usuario', objetoId: input.usuarioId }));
+        await c.internalAdapter.deleteUserSessions(input.usuarioId);
+        await c.internalAdapter.deleteUser(input.usuarioId);
+        return { ok: true };
+      }
+      await permitido(
+        ctx.datos(async (tx) => {
+          const [r] = await tx
+            .update(miembros)
+            .set({ estado: 'aprobado', verificado: input.decision === 'miembro' })
+            .where(and(eq(miembros.usuarioId, input.usuarioId), eq(miembros.estado, 'pendiente')))
+            .returning({ id: miembros.usuarioId });
+          exigirFila(r);
+          await registrar(tx, ctx.usuario.id, ctx.ip, { accion: 'aceptar_solicitud', objetoTipo: 'usuario', objetoId: input.usuarioId, detalle: { como: input.decision } });
+        }),
+      );
+      await c.internalAdapter.updateUser(input.usuarioId, { accesoDesde: new Date() });
+      return { ok: true };
+    }),
+
+    /** Marcar (o desmarcar) a alguien como miembro: quien ha pagado la cuota pasa a poder apuntarse a todo. */
+    verificar: deJefe.input(verificarSchema).mutation(({ ctx, input }) =>
+      permitido(
+        ctx.datos(async (tx) => {
+          const [r] = await tx
+            .update(miembros)
+            .set({ verificado: input.verificado })
+            .where(and(eq(miembros.usuarioId, input.usuarioId), eq(miembros.estado, 'aprobado')))
+            .returning({ id: miembros.usuarioId });
+          exigirFila(r);
+          await registrar(tx, ctx.usuario.id, ctx.ip, { accion: input.verificado ? 'verificar_miembro' : 'quitar_miembro', objetoTipo: 'usuario', objetoId: input.usuarioId });
           return { ok: true };
         }),
       ),

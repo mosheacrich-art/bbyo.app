@@ -19,7 +19,7 @@ import { almacenGcs, almacenLocal, type Almacen } from './almacen';
 
 const VERSION = process.env.VERSION ?? 'local';
 
-/** Sin registro ni cambios por enlace: las cuentas las dan los jefes con contraseña provisional. */
+/** La cuenta se pide por la API (`registro.crear`, queda pendiente) o la da un jefe; nada de registro directo ni cambios por enlace. */
 const RUTAS_CERRADAS = new Set([
   '/api/auth/sign-up/email',
   '/api/auth/change-password',
@@ -33,7 +33,7 @@ const RUTAS_CERRADAS = new Set([
 ]);
 
 /** Pantallas de la app en el navegador: todas sirven la misma página; el enrutado lo hace la app. */
-const PANTALLAS_APP = ['login', 'cambiar-password', 'descubre', 'chapters', 'unete', 'inicio', 'eventos', 'fotos', 'mas', 'perfil', 'avisos', 'evento/:id', 'album/:id'];
+const PANTALLAS_APP = ['login', 'registro', 'pendiente', 'cambiar-password', 'unete', 'inicio', 'eventos', 'fotos', 'mas', 'perfil', 'avisos', 'evento/:id', 'album/:id'];
 
 export async function crearServidor(env: Env, opciones: { almacen?: Almacen | null } = {}) {
   const app = Fastify({

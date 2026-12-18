@@ -1,21 +1,58 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
-import { albumes, avisos, avisosLeidos, eventos, fotos, inscripciones, recursos } from '@bbyo/db';
-import { cambiarPasswordSchema, conId } from '@bbyo/shared';
+import { albumes, auditoria, avisos, avisosLeidos, chapters, comoSistema, eventos, fotos, inscripciones, miembros, recursos } from '@bbyo/db';
+import { cambiarPasswordSchema, conId, registroSchema } from '@bbyo/shared';
 import { conSesion, publico, router, sesionIniciada } from './trpc';
 import { panelRouter } from './panel';
-import { aEventos, exigirAlmacen, firmar, inicio, listaAlbumes, listaAvisos, listaEnlaces, listaRecursos, portada, proximosEventos, yo } from './lectura';
+import { aEventos, exigirAlmacen, firmar, inicio, listaAlbumes, listaAvisos, listaChapters, listaEnlaces, listaRecursos, proximosEventos, yo } from './lectura';
 
 /**
  * API tipada (tRPC). Los tipos de las respuestas están en @bbyo/shared.
  * Ninguna consulta filtra por usuario a mano: lo hace RLS dentro de `ctx.datos`.
  */
+/** Como mucho unas pocas solicitudes de cuenta por dirección cada diez minutos (por instancia de la API). */
+const SOLICITUDES_MAX = 5;
+const solicitudes = new Map<string, number[]>();
+function frenarSolicitudes(ip: string) {
+  const ahora = Date.now();
+  const recientes = (solicitudes.get(ip) ?? []).filter((m) => ahora - m < 600_000);
+  if (recientes.length >= SOLICITUDES_MAX) throw new TRPCError({ code: 'TOO_MANY_REQUESTS', message: 'DEMASIADAS' });
+  solicitudes.set(ip, [...recientes, ahora]);
+  if (solicitudes.size > 5000) solicitudes.clear();
+}
+
 export const appRouter = router({
   ping: publico.query(() => ({ ok: true })),
 
-  /** Parte pública de la app: portada, chapters y eventos abiertos. */
-  portada: publico.query(({ ctx }) => ctx.datos((tx) => portada(tx, ctx.almacen, ctx.usuarioId))),
+  /** Pedir una cuenta: lo único que se puede hacer sin sesión. */
+  registro: router({
+    /** Solo el nombre de cada chapter, para elegir el suyo. */
+    chapters: publico.query(({ ctx }) => ctx.datos(async (tx) => (await listaChapters(tx)).map((c) => ({ id: c.id, nombre: c.nombre })))),
+
+    /**
+     * Crea la cuenta «pendiente»: puede iniciar sesión, pero no ve nada hasta que el board de su chapter la acepta.
+     * La respuesta es la misma exista o no el correo, para no revelar quién tiene cuenta.
+     */
+    crear: publico.input(registroSchema).mutation(async ({ ctx, input }) => {
+      if (process.env.NODE_ENV !== 'test') frenarSolicitudes(ctx.ip);
+      const c = await ctx.auth.$context;
+      if (await c.internalAdapter.findUserByEmail(input.email)) return { ok: true };
+      const [chapter] = await ctx.db.transaction((tx) => tx.select({ id: chapters.id }).from(chapters).where(eq(chapters.id, input.chapterId)));
+      if (!chapter) throw new TRPCError({ code: 'BAD_REQUEST', message: 'CHAPTER' });
+      const { user } = await ctx.auth.api.createUser({ body: { email: input.email, name: input.nombre, password: input.password, role: 'miembro' as 'admin' } });
+      try {
+        await comoSistema(ctx.db, async (tx) => {
+          await tx.insert(miembros).values({ usuarioId: user.id, chapterId: chapter.id, tipo: 'miembro', estado: 'pendiente', verificado: false, nacimiento: input.nacimiento, referencia: input.referencia });
+          await tx.insert(auditoria).values({ usuarioId: user.id, accion: 'solicitar_cuenta', objetoTipo: 'usuario', objetoId: user.id, detalle: { chapterId: chapter.id }, ip: ctx.ip });
+        });
+      } catch (e) {
+        await c.internalAdapter.deleteUser(user.id).catch(() => {});
+        throw e;
+      }
+      return { ok: true };
+    }),
+  }),
 
   yo: sesionIniciada.query(({ ctx }) => ctx.datos((tx) => yo(tx, ctx.usuario))),
 
@@ -34,22 +71,21 @@ export const appRouter = router({
   }),
 
   /** Todo lo de la pantalla de inicio, de una vez. */
-  inicio: conSesion.query(({ ctx }) => ctx.datos((tx) => inicio(tx, ctx.almacen, ctx.usuario))),
+  inicio: conSesion.query(({ ctx }) => ctx.datos((tx) => inicio(tx, ctx.almacen, ctx.usuario, ctx.esMiembro))),
 
   eventos: router({
-    lista: conSesion.query(({ ctx }) => ctx.datos((tx) => proximosEventos(tx, ctx.almacen, ctx.usuario.id))),
+    lista: conSesion.query(({ ctx }) => ctx.datos((tx) => proximosEventos(tx, ctx.almacen, ctx.usuario.id, ctx.esMiembro))),
 
-    /** Un evento. Sin sesión solo existen los abiertos y publicados. */
-    ver: publico.input(conId).query(({ ctx, input }) =>
+    ver: conSesion.input(conId).query(({ ctx, input }) =>
       ctx.datos(async (tx) => {
         const filas = await tx.select().from(eventos).where(eq(eventos.id, input.id));
-        const [e] = await aEventos(tx, ctx.almacen, filas, ctx.usuarioId);
+        const [e] = await aEventos(tx, ctx.almacen, filas, ctx.usuario.id, ctx.esMiembro);
         if (!e) throw new TRPCError({ code: 'NOT_FOUND' });
         return e;
       }),
     ),
 
-    /** Apuntarse. Si el evento está lleno, cerrado o ya pasó, la base de datos no deja. */
+    /** Apuntarse. Si el evento está lleno, cerrado, ya pasó o es solo para miembros y no lo es, la base de datos no deja. */
     apuntarse: conSesion.input(conId).mutation(({ ctx, input }) =>
       ctx
         .datos(async (tx) => {
@@ -126,7 +162,7 @@ export const appRouter = router({
     ),
   }),
 
-  enlaces: publico.query(({ ctx }) => ctx.datos((tx) => listaEnlaces(tx))),
+  enlaces: conSesion.query(({ ctx }) => ctx.datos((tx) => listaEnlaces(tx))),
 
   panel: panelRouter,
 });

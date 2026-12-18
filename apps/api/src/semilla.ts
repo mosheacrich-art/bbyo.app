@@ -40,6 +40,17 @@ const PERSONAS: [string, string, 'staff' | 'regional' | 'board' | 'miembro' | 'p
   ['raquel', 'Raquel Melul', 'alumni', 'madrid'],
 ];
 
+/**
+ * Ejemplos de los otros dos estados de una cuenta, para enseñar cómo se aceptan desde el panel:
+ * una ya aceptada que no es miembro, y dos que acaban de pedir la cuenta.
+ * [clave, nombre, chapter, estado, nacimiento, quién le conoce]
+ */
+const ACCESOS: [string, string, Slug, 'aprobado' | 'pendiente', string, string][] = [
+  ['eli', 'Eli Toledano', 'bcn', 'aprobado', '2010-03-14', 'Vino al kickoff con Maya Serfaty.'],
+  ['carla', 'Carla Benhamú', 'bcn', 'pendiente', '2011-06-02', 'Soy prima de Dani Levy, vamos al mismo colegio.'],
+  ['marcos', 'Marcos Israel', 'madrid', 'pendiente', '2009-11-23', 'Me habló Leo Garzón del torneo de fútbol.'],
+];
+
 /** [capa, chapter, título, días desde hoy, hora, lugar, precio (céntimos), plazas, abierto, estado, descripción, cartel] */
 type Ev = ['global' | 'regional' | 'local', Slug | null, string, number, number, string, number, number | null, boolean, 'publicado' | 'borrador', string, string?];
 const EVENTOS: Ev[] = [
@@ -77,7 +88,29 @@ const diaA = (dias: number, hora: number) => {
 
 export const correoDemo = (clave: string) => `${clave}@example.com`;
 
-export async function sembrar({ auth, db, almacen, password }: { auth: Auth; db: Db; almacen: Almacen | null; password: string }) {
+/** Añade las cuentas de ejemplo de `ACCESOS` que falten. Solo donde ya están los datos de ejemplo (existe su staff de prueba). */
+async function sembrarAccesos({ auth, db, password }: { auth: Auth; db: Db; password: string }) {
+  const c = await auth.$context;
+  const staff = await c.internalAdapter.findUserByEmail(correoDemo('staff'));
+  if (!staff) return;
+  for (const [clave, nombre, slug, estado, nacimiento, referencia] of ACCESOS) {
+    if (await c.internalAdapter.findUserByEmail(correoDemo(clave))) continue;
+    const id = (await auth.api.createUser({ body: { email: correoDemo(clave), name: nombre, password, role: 'miembro' as 'admin' } })).user.id;
+    if (estado === 'aprobado') await c.internalAdapter.updateUser(id, { accesoDesde: new Date() });
+    await comoUsuario(db, staff.user.id, async (tx) => {
+      const [chapter] = await tx.select({ id: chapters.id }).from(chapters).where(eq(chapters.slug, slug));
+      if (chapter) await tx.insert(miembros).values({ usuarioId: id, chapterId: chapter.id, tipo: 'miembro', estado, verificado: false, nacimiento, referencia });
+    });
+  }
+}
+
+export async function sembrar(opciones: { auth: Auth; db: Db; almacen: Almacen | null; password: string }) {
+  const nuevo = await sembrarBase(opciones);
+  await sembrarAccesos(opciones);
+  return nuevo;
+}
+
+async function sembrarBase({ auth, db, almacen, password }: { auth: Auth; db: Db; almacen: Almacen | null; password: string }) {
   const hay = await db.transaction((tx) => tx.select({ id: chapters.id }).from(chapters).limit(1));
   if (hay.length > 0) return false;
 
@@ -111,7 +144,7 @@ export async function sembrar({ auth, db, almacen, password }: { auth: Auth; db:
     const chapter = (slug: Slug | null) => (slug ? filas.find((f) => f.slug === slug)!.id : null);
 
     await tx.insert(miembros).values(
-      PERSONAS.filter((p) => p[2] !== 'staff').map(([clave, , tipo, slug, cargo]) => ({ usuarioId: ids[clave]!, chapterId: chapter(slug), tipo: tipo as 'miembro', cargo: cargo ?? null })),
+      PERSONAS.filter((p) => p[2] !== 'staff').map(([clave, , tipo, slug, cargo]) => ({ usuarioId: ids[clave]!, chapterId: chapter(slug), tipo: tipo as 'miembro', cargo: cargo ?? null, verificado: true })),
     );
 
     const creados = await tx

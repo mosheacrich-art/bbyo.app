@@ -9,8 +9,9 @@ import type { Env } from './env';
 
 /**
  * Better Auth sobre la conexión `bbyo_auth` (solo tablas de login).
- * - Sin registro abierto: las cuentas las crean los jefes desde el panel, con una contraseña provisional
- *   que hay que cambiar al entrar. Una contraseña olvidada se resuelve igual. No hay enlaces por correo.
+ * - El registro directo de Better Auth está cerrado. Una cuenta nace de dos formas: la pide la persona desde la app
+ *   (queda pendiente hasta que su board la acepta) o la crea un jefe en el panel con una contraseña provisional.
+ *   Una contraseña olvidada la resuelve un jefe con otra provisional. No hay enlaces por correo.
  * - `bearer` permite a la app móvil autenticarse con token (guardado en SecureStore).
  * - Rol de la cuenta: `miembro` o `admin` (staff). El chapter y el cargo van en la tabla `miembros`.
  */

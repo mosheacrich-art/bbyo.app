@@ -8,7 +8,7 @@ const ICONOS = { inicio: 'home', eventos: 'calendar', fotos: 'image', mas: 'grid
 
 /**
  * Zona de miembros: Inicio, Eventos, Fotos y Más. Avisos y perfil se abren desde la cabecera de Inicio.
- * Sin sesión vuelve a iniciar sesión; con la contraseña provisional, a cambiarla.
+ * Sin sesión vuelve a iniciar sesión; con la contraseña provisional, a cambiarla; con la cuenta sin aceptar, a esperar.
  */
 export default function MiembroLayout() {
   const { estado, restaurada } = useCuenta();
@@ -16,6 +16,7 @@ export default function MiembroLayout() {
   if (estado.fase === 'fuera' && !restaurada) return null;
   if (estado.fase === 'fuera') return <Redirect href="/login" />;
   if (estado.fase === 'cambiar') return <Redirect href="/cambiar-password" />;
+  if (estado.fase === 'pendiente') return <Redirect href="/pendiente" />;
 
   return (
     <Tabs tabBar={(props) => <BarraPestanas {...props} iconos={ICONOS} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.canvasApp } }}>

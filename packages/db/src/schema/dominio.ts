@@ -1,4 +1,4 @@
-import { bigserial, boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { bigserial, boolean, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { usuarios } from './auth';
 
 /**
@@ -39,9 +39,16 @@ export const miembros = pgTable(
     tipo: tipoMiembro('tipo').notNull().default('miembro'),
     /** Cargo en el board (N'siah, Godol, Mazkir…), si lo tiene. */
     cargo: text('cargo'),
+    /** pendiente: ha pedido la cuenta y su board todavía no la ha aceptado (no ve nada). */
+    estado: text('estado', { enum: ['pendiente', 'aprobado'] }).notNull().default('aprobado'),
+    /** Su board ha comprobado que es miembro: puede apuntarse a todo y ve fotos, avisos y toolbox. */
+    verificado: boolean('verificado').notNull().default(false),
+    nacimiento: date('nacimiento'),
+    /** «¿Quién te conoce en BBYO?», escrito al pedir la cuenta. */
+    referencia: text('referencia').notNull().default(''),
     creadoEn,
   },
-  (t) => [index('miembros_chapter_idx').on(t.chapterId)],
+  (t) => [index('miembros_chapter_idx').on(t.chapterId), index('miembros_estado_idx').on(t.estado)],
 );
 
 export const eventos = pgTable(
@@ -59,7 +66,7 @@ export const eventos = pgTable(
     precioCentimos: integer('precio_centimos').notNull().default(0),
     /** null = sin límite. */
     plazas: integer('plazas'),
-    /** Abierto a quien todavía no es miembro: se enseña también en la parte pública de la app. */
+    /** Abierto a quien todavía no es miembro: puede apuntarse cualquiera con cuenta aceptada. Si no, solo los miembros. */
     abierto: boolean('abierto').notNull().default(false),
     /** Archivo del cartel en el almacén (null = sin cartel). */
     flyerClave: text('flyer_clave'),
@@ -184,7 +191,7 @@ export const avisosLeidos = pgTable(
   (t) => [primaryKey({ columns: [t.avisoId, t.usuarioId] })],
 );
 
-/** Fotos de la portada de la app (la parte que se ve sin iniciar sesión). */
+/** Fotos de portada (ya no se enseñan: la app no tiene parte pública). */
 export const portadaFotos = pgTable('portada_fotos', {
   id: uuid('id').primaryKey().defaultRandom(),
   clave: text('clave').notNull(),

@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 import { migrar } from '@bbyo/db/migrar';
-import type { EventoPanel, Inicio, PersonaPanel, Portada, SubidaPreparada, Yo } from '@bbyo/shared';
+import type { Evento, EventoPanel, Inicio, PersonaPanel, PortadaPanel, ResumenPanel, SubidaPreparada, Yo } from '@bbyo/shared';
 import { leerEnv } from '../src/env';
 import { crearServidor } from '../src/servidor';
 import { almacenMemoria } from '../src/almacen';
@@ -233,13 +233,16 @@ describe('eventos: del panel a la app', () => {
     expect((await hacer('panel.eventos.borrar', t.boardBcn, { id: abiertoId })).estado).toBe(403);
   });
 
-  it('sin sesión solo se ve el evento abierto', async () => {
-    const p = await pedir<Portada>('portada', null);
-    expect(p.datos.eventos.map((e) => e.titulo)).toEqual(['Convención']);
-    expect(p.datos.chapters).toHaveLength(2);
-    expect((await pedir('eventos.ver', null, { id: abiertoId })).estado).toBe(200);
-    expect((await pedir('eventos.ver', null, { id: eventoId })).estado).toBe(404);
+  it('sin sesión no se ve nada: ni portada, ni eventos (tampoco los abiertos), ni enlaces', async () => {
+    expect((await pedir('portada', null)).estado).toBe(404);
+    expect((await pedir('eventos.ver', null, { id: abiertoId })).estado).toBe(401);
+    expect((await pedir('eventos.ver', null, { id: eventoId })).estado).toBe(401);
+    expect((await pedir('eventos.lista', null)).estado).toBe(401);
+    expect((await pedir('enlaces', null)).estado).toBe(401);
     expect((await pedir('inicio', null)).estado).toBe(401);
+    // Lo único público: el nombre de los chapters, para pedir la cuenta.
+    const chapters = await pedir<Record<string, unknown>[]>('registro.chapters', null);
+    expect(chapters.datos.map((c) => Object.keys(c).sort())).toEqual([['id', 'nombre'], ['id', 'nombre']]);
     expect((await hacer('eventos.apuntarse', null, { id: abiertoId })).estado).toBe(401);
   });
 
@@ -324,14 +327,122 @@ describe('fotos, toolbox, avisos y portada', () => {
     expect(despues.datos.filter((a) => a.leido)).toHaveLength(1);
   });
 
-  it('la portada la cambian el staff y el board de España, y se ve sin sesión', async () => {
+  it('la portada la cambian el staff y el board de España, y ya no se ve sin sesión', async () => {
     const foto = await subir(t.regional, 'portada', 'image/jpeg');
     expect((await hacer('panel.portada.anadirFoto', t.regional, { clave: foto, pie: 'Convención 2026' })).estado).toBe(200);
     expect((await hacer('panel.portada.textos', t.staff, { titulo: 'Tu gente', subtitulo: 'BBYO en España' })).estado).toBe(200);
     expect((await hacer('panel.portada.textos', t.boardBcn, { titulo: 'Hackeado', subtitulo: '' })).estado).toBe(403);
-    const p = await pedir<Portada>('portada', null);
+    const p = await pedir<PortadaPanel>('panel.portada.ver', t.staff);
     expect(p.datos).toMatchObject({ titulo: 'Tu gente', subtitulo: 'BBYO en España' });
     expect(p.datos.fotos).toMatchObject([{ pie: 'Convención 2026' }]);
+    expect((await pedir('portada', null)).estado).toBe(404);
+  });
+});
+
+describe('pedir una cuenta desde la app', () => {
+  const solicitud = (email: string, chapterId: string, extra: Record<string, unknown> = {}) => ({
+    nombre: 'Nueva Persona',
+    nacimiento: '2010-05-20',
+    chapterId,
+    referencia: 'Me conoce el board de mi chapter',
+    email,
+    password: 'mi-password-larga',
+    repetir: 'mi-password-larga',
+    ...extra,
+  });
+  const persona = async (jefe: string, email: string) => (await pedir<PersonaPanel[]>('panel.personas.lista', jefe)).datos.find((p) => p.email === email);
+  let soloMiembros = '';
+  let abierto = '';
+
+  it('la cuenta nace pendiente: entra, pero la API no le da nada', async () => {
+    const base = { capa: 'local', chapterId: ids.bcn, inicio: en(12), lugar: 'Calle Secreta 1', estado: 'publicado' };
+    soloMiembros = (await hacer<{ id: string }>('panel.eventos.guardar', t.boardBcn, { ...base, titulo: 'Solo miembros' })).datos.id;
+    abierto = (await hacer<{ id: string }>('panel.eventos.guardar', t.boardBcn, { ...base, titulo: 'Abierto', abierto: true })).datos.id;
+
+    expect((await hacer('registro.crear', null, solicitud('nueva@example.com', ids.bcn))).estado).toBe(200);
+    const token = (await entrar('nueva@example.com', 'mi-password-larga'))!;
+    expect(token).toBeTruthy();
+    expect((await pedir<Yo>('yo', token)).datos).toMatchObject({ acceso: 'pendiente', esJefe: false });
+    for (const ruta of ['inicio', 'eventos.lista', 'fotos.albumes', 'avisos.lista', 'toolbox.lista', 'enlaces']) {
+      expect(await pedir(ruta, token)).toMatchObject({ estado: 403, mensaje: 'PENDIENTE' });
+    }
+    expect((await pedir('eventos.ver', token, { id: abierto })).estado).toBe(403);
+    expect((await hacer('eventos.apuntarse', token, { id: abierto })).estado).toBe(403);
+    expect((await pedir('panel.yo', token)).estado).toBe(403);
+  });
+
+  it('no acepta datos incompletos, a alguien demasiado pequeño ni un chapter que no existe', async () => {
+    expect((await hacer('registro.crear', null, solicitud('a@example.com', ids.bcn, { nombre: 'Solo' }))).estado).toBe(400);
+    expect((await hacer('registro.crear', null, solicitud('a@example.com', ids.bcn, { nacimiento: `${new Date().getFullYear() - 5}-01-01` }))).estado).toBe(400);
+    expect((await hacer('registro.crear', null, solicitud('a@example.com', ids.bcn, { repetir: 'otra-cosa-distinta' }))).estado).toBe(400);
+    expect((await hacer('registro.crear', null, solicitud('a@example.com', '00000000-0000-4000-8000-00000000dead'))).estado).toBe(400);
+    expect(await entrar('a@example.com', 'mi-password-larga')).toBeNull();
+  });
+
+  it('pedirla con un correo que ya tiene cuenta responde igual y no cambia esa cuenta', async () => {
+    const r = await hacer('registro.crear', null, solicitud('miembro.mad@example.com', ids.bcn, { password: 'otra-password-larga', repetir: 'otra-password-larga' }));
+    expect(r.estado).toBe(200);
+    expect(await entrar('miembro.mad@example.com', 'otra-password-larga')).toBeNull();
+    expect((await persona(t.staff, 'miembro.mad@example.com'))?.chapterId).toBe(ids.mad);
+  });
+
+  it('la solicitud la ve y la resuelve el board de ese chapter, no el de otro', async () => {
+    expect((await pedir<ResumenPanel>('panel.resumen', t.boardBcn)).datos.solicitudes).toBe(1);
+    expect((await pedir<ResumenPanel>('panel.resumen', t.boardMad)).datos.solicitudes).toBe(0);
+    const p = (await persona(t.boardBcn, 'nueva@example.com'))!;
+    expect(p).toMatchObject({ estado: 'pendiente', verificado: false, nacimiento: '2010-05-20', referencia: 'Me conoce el board de mi chapter' });
+    expect(await persona(t.boardMad, 'nueva@example.com')).toBeUndefined();
+    expect((await hacer('panel.personas.resolver', t.boardMad, { usuarioId: p.usuarioId, decision: 'miembro' })).estado).toBe(403);
+    expect((await hacer('panel.personas.resolver', t.boardMad, { usuarioId: p.usuarioId, decision: 'rechazar' })).estado).toBe(403);
+    expect((await hacer('panel.personas.resolver', t.miembroBcn, { usuarioId: p.usuarioId, decision: 'miembro' })).estado).toBe(403);
+  });
+
+  it('aceptada como usuario: ve los eventos, se apunta solo a los abiertos y no ve fotos, avisos ni toolbox', async () => {
+    const p = (await persona(t.boardBcn, 'nueva@example.com'))!;
+    expect((await hacer('panel.personas.resolver', t.boardBcn, { usuarioId: p.usuarioId, decision: 'usuario' })).estado).toBe(200);
+    expect((await hacer('panel.personas.resolver', t.boardBcn, { usuarioId: p.usuarioId, decision: 'miembro' })).estado).toBe(403);
+    const token = (await entrar('nueva@example.com', 'mi-password-larga'))!;
+    const inicio = (await pedir<Inicio>('inicio', token)).datos;
+    expect(inicio.yo.acceso).toBe('usuario');
+    const candado = inicio.proximos.find((e) => e.id === soloMiembros)!;
+    expect(candado).toMatchObject({ bloqueado: true, lugar: '' });
+    expect(inicio.proximos.find((e) => e.id === abierto)).toMatchObject({ bloqueado: false, lugar: 'Calle Secreta 1' });
+    expect((await pedir<Evento>('eventos.ver', token, { id: soloMiembros })).datos).toMatchObject({ bloqueado: true, lugar: '' });
+    expect(await hacer('eventos.apuntarse', token, { id: soloMiembros })).toMatchObject({ estado: 409, mensaje: 'NO_ADMITE' });
+    expect((await hacer('eventos.apuntarse', token, { id: abierto })).estado).toBe(200);
+    expect(inicio.avisos).toHaveLength(0);
+    expect(inicio.albumes).toHaveLength(0);
+    expect((await pedir<unknown[]>('fotos.albumes', token)).datos).toHaveLength(0);
+    expect((await pedir<unknown[]>('toolbox.lista', token)).datos).toHaveLength(0);
+  });
+
+  it('el board lo verifica como miembro y ya se apunta a todo y ve el lugar', async () => {
+    const p = (await persona(t.boardBcn, 'nueva@example.com'))!;
+    expect((await hacer('panel.personas.verificar', t.boardMad, { usuarioId: p.usuarioId, verificado: true })).estado).toBe(403);
+    expect((await hacer('panel.personas.verificar', t.boardBcn, { usuarioId: p.usuarioId, verificado: true })).estado).toBe(200);
+    const token = (await entrar('nueva@example.com', 'mi-password-larga'))!;
+    const inicio = (await pedir<Inicio>('inicio', token)).datos;
+    expect(inicio.yo.acceso).toBe('miembro');
+    expect(inicio.proximos.find((e) => e.id === soloMiembros)).toMatchObject({ bloqueado: false, lugar: 'Calle Secreta 1' });
+    expect((await hacer('eventos.apuntarse', token, { id: soloMiembros })).estado).toBe(200);
+    expect(inicio.avisos.length).toBeGreaterThan(0);
+  });
+
+  it('aceptar directamente como miembro, y rechazar (la cuenta se borra)', async () => {
+    expect((await hacer('registro.crear', null, solicitud('directa@example.com', ids.mad))).estado).toBe(200);
+    expect((await hacer('registro.crear', null, solicitud('rechazada@example.com', ids.mad))).estado).toBe(200);
+    const directa = (await persona(t.boardMad, 'directa@example.com'))!;
+    const rechazada = (await persona(t.boardMad, 'rechazada@example.com'))!;
+    expect((await hacer('panel.personas.resolver', t.boardMad, { usuarioId: directa.usuarioId, decision: 'miembro' })).estado).toBe(200);
+    expect((await pedir<Yo>('yo', (await entrar('directa@example.com', 'mi-password-larga'))!)).datos.acceso).toBe('miembro');
+
+    const sesion = (await entrar('rechazada@example.com', 'mi-password-larga'))!;
+    expect((await hacer('panel.personas.resolver', t.boardMad, { usuarioId: rechazada.usuarioId, decision: 'rechazar' })).estado).toBe(200);
+    expect((await pedir('yo', sesion)).estado).toBe(401);
+    expect(await entrar('rechazada@example.com', 'mi-password-larga')).toBeNull();
+    expect(await persona(t.staff, 'rechazada@example.com')).toBeUndefined();
+    // Rechazar solo vale para solicitudes: a una cuenta ya aceptada no se la borra por aquí.
+    expect((await hacer('panel.personas.resolver', t.boardMad, { usuarioId: directa.usuarioId, decision: 'rechazar' })).estado).toBe(409);
   });
 });
 
@@ -344,8 +455,8 @@ describe('cuentas', () => {
       expect((await hacer('panel.personas.bloquear', t.boardBcn, { usuarioId: id(victima), bloqueado: true })).estado).toBe(403);
     }
     expect(await entrar('staff@example.com', 'me-la-invento-1')).toBeNull();
-    expect((await hacer('panel.personas.editar', t.boardBcn, { usuarioId: ids.boardBcn, tipo: 'regional', chapterId: null, cargo: '' })).estado).toBe(403);
-    expect((await hacer('panel.personas.editar', t.boardBcn, { usuarioId: ids.miembroBcn, tipo: 'board', chapterId: ids.bcn, cargo: '' })).estado).toBe(403);
+    expect((await hacer('panel.personas.editar', t.boardBcn, { usuarioId: ids.boardBcn, tipo: 'regional', chapterId: null, cargo: '', verificado: true })).estado).toBe(403);
+    expect((await hacer('panel.personas.editar', t.boardBcn, { usuarioId: ids.miembroBcn, tipo: 'board', chapterId: ids.bcn, cargo: '', verificado: true })).estado).toBe(403);
   });
 
   it('contraseña olvidada: el board pone otra provisional, se cierran las sesiones y hay que cambiarla', async () => {

@@ -1,11 +1,11 @@
-import { CalendarDays, ChevronRight, FileClock, ImageUp } from 'lucide-react';
+import { CalendarDays, ChevronRight, FileClock, ImageUp, UserPlus } from 'lucide-react';
 import type { ResumenPanel } from '@bbyo/shared';
 import type { Jefe } from '../api';
 import { InsigniaAmbito } from '../comun';
 import { CabeceraPagina, Estado, Insignia, Punto, Tarjeta, TituloSeccion, Vacio } from '../ui';
 import { diaMes, fechaHora, useConsulta } from '../util';
 
-type Destino = 'eventos' | 'fotos';
+type Destino = 'eventos' | 'fotos' | 'personas';
 
 export function Resumen({ jefe, ir }: { jefe: Jefe; ir: (s: Destino) => void }) {
   const consulta = useConsulta<ResumenPanel>('panel.resumen');
@@ -17,7 +17,8 @@ export function Resumen({ jefe, ir }: { jefe: Jefe; ir: (s: Destino) => void }) 
       <Estado consulta={consulta}>
         {(r) => (
           <div className="flex flex-col gap-7">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Pendiente icono={<UserPlus size={22} aria-hidden />} numero={r.solicitudes} texto={r.solicitudes === 1 ? 'cuenta por aceptar' : 'cuentas por aceptar'} onClick={() => ir('personas')} />
               <Pendiente icono={<ImageUp size={22} aria-hidden />} numero={r.fotosPendientes} texto={r.fotosPendientes === 1 ? 'foto por revisar' : 'fotos por revisar'} onClick={() => ir('fotos')} />
               <Pendiente icono={<FileClock size={22} aria-hidden />} numero={r.borradores} texto={r.borradores === 1 ? 'evento en borrador' : 'eventos en borrador'} onClick={() => ir('eventos')} />
             </div>

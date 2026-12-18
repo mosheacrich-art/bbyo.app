@@ -85,8 +85,13 @@ export const personaNuevaSchema = z.object({
   tipo: z.enum([...TIPOS_MIEMBRO, 'staff']),
   chapterId,
   cargo: opcional(60),
+  /** ¿Es miembro? Si no, entra como usuario: ve los eventos y solo se apunta a los abiertos. */
+  verificado: z.boolean().default(true),
 });
-export const personaEditarSchema = z.object({ usuarioId: z.string().min(1), tipo: z.enum(TIPOS_MIEMBRO), chapterId, cargo: opcional(60) });
+export const personaEditarSchema = z.object({ usuarioId: z.string().min(1), tipo: z.enum(TIPOS_MIEMBRO), chapterId, cargo: opcional(60), verificado: z.boolean() });
+/** Respuesta a una solicitud de cuenta: aceptarla como miembro, aceptarla como usuario (no miembro) o rechazarla (se borra). */
+export const resolverSolicitudSchema = z.object({ usuarioId: z.string().min(1), decision: z.enum(['miembro', 'usuario', 'rechazar']) });
+export const verificarSchema = z.object({ usuarioId: z.string().min(1), verificado: z.boolean() });
 export const passwordProvisionalSchema = z.object({ usuarioId: z.string().min(1), password: passwordNueva });
 export const bloquearSchema = z.object({ usuarioId: z.string().min(1), bloqueado: z.boolean() });
 
@@ -122,6 +127,14 @@ export type PersonaPanel = {
   /** provisional: todavía no ha cambiado la contraseña que le dieron. */
   acceso: 'provisional' | 'activa';
   esPrueba: boolean;
+  /** pendiente: ha pedido la cuenta desde la app y espera respuesta. */
+  estado: 'pendiente' | 'aprobado';
+  /** Miembro comprobado por su board (los boards y el staff lo son siempre). */
+  verificado: boolean;
+  /** Lo que escribió al pedir la cuenta. */
+  nacimiento: string | null;
+  referencia: string;
+  alta: string | null;
 };
 
 export type AlbumPanel = { id: string; titulo: string; chapterId: string | null; eventoId: string | null; fecha: string; fotos: { id: string; url: string; estado: 'pendiente' | 'publicada' | 'rechazada' }[] };
@@ -148,4 +161,6 @@ export type ResumenPanel = {
   proximos: EventoPanel[];
   fotosPendientes: number;
   borradores: number;
+  /** Cuentas pedidas desde la app que esperan respuesta. */
+  solicitudes: number;
 };

@@ -22,7 +22,7 @@ export default function Perfil() {
             <Text style={styles.nombre} accessibilityRole="header">
               {yo.nombre}
             </Text>
-            <Text style={styles.cargo}>{yo.cargo ?? t.perfil.tipo[yo.tipo ?? 'miembro']}</Text>
+            <Text style={styles.cargo}>{yo.acceso === 'usuario' ? t.perfil.usuario : (yo.cargo ?? t.perfil.tipo[yo.tipo ?? 'miembro'])}</Text>
           </View>
         </View>
       }
@@ -48,14 +48,14 @@ function Fila({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 function Salir() {
   const { salir } = useCuenta();
   const cerrar = useCerrarEmergente();
-  // Primero se va a la parte pública y después se cierra la sesión: así la zona de miembros no llega a quedarse sin datos en pantalla.
+  // Primero se va a la pantalla de entrar y después se cierra la sesión: así la zona de miembros no llega a quedarse sin datos en pantalla.
   return (
     <Boton
       variante="texto"
       titulo={t.perfil.salir}
       onPress={() =>
         cerrar(() => {
-          router.replace('/descubre');
+          router.replace('/login');
           setTimeout(() => void salir(), 60);
         })
       }

@@ -28,7 +28,6 @@ import {
   type Enlace,
   type Evento,
   type Inicio,
-  type Portada,
   type Recurso,
   type UsoSubida,
   type Yo,
@@ -66,8 +65,11 @@ export async function listaChapters(tx: Tx): Promise<Chapter[]> {
 
 type FilaEvento = typeof eventos.$inferSelect;
 
-/** Pasa filas de eventos a lo que pinta la app: chapter, cartel firmado, cuántos van y si va quien pregunta. */
-export async function aEventos(tx: Tx, almacen: Almacen | null, filas: FilaEvento[], usuarioId: string | null): Promise<Evento[]> {
+/**
+ * Pasa filas de eventos a lo que pinta la app: chapter, cartel firmado, cuántos van y si va quien pregunta.
+ * A quien no es miembro, un evento solo para miembros le llega bloqueado y sin el lugar.
+ */
+export async function aEventos(tx: Tx, almacen: Almacen | null, filas: FilaEvento[], usuarioId: string | null, esMiembro: boolean): Promise<Evento[]> {
   if (filas.length === 0) return [];
   const ids = filas.map((f) => f.id);
   const porChapter = new Map((await listaChapters(tx)).map((c) => [c.id, c]));
@@ -91,7 +93,8 @@ export async function aEventos(tx: Tx, almacen: Almacen | null, filas: FilaEvent
       descripcion: f.descripcion,
       inicio: f.inicio.toISOString(),
       fin: f.fin?.toISOString() ?? null,
-      lugar: f.lugar,
+      lugar: esMiembro || f.abierto ? f.lugar : '',
+      bloqueado: !esMiembro && !f.abierto,
       precioCentimos: f.precioCentimos,
       plazas: f.plazas,
       inscritos: inscritos.get(f.id) ?? 0,
@@ -104,7 +107,7 @@ export async function aEventos(tx: Tx, almacen: Almacen | null, filas: FilaEvent
 }
 
 /** Próximos eventos publicados (los que acaban de empezar siguen saliendo unas horas). */
-export async function proximosEventos(tx: Tx, almacen: Almacen | null, usuarioId: string | null, limite = 60): Promise<Evento[]> {
+export async function proximosEventos(tx: Tx, almacen: Almacen | null, usuarioId: string, esMiembro: boolean, limite = 60): Promise<Evento[]> {
   const desde = new Date(Date.now() - 6 * 3_600_000);
   const filas = await tx
     .select()
@@ -112,7 +115,7 @@ export async function proximosEventos(tx: Tx, almacen: Almacen | null, usuarioId
     .where(and(eq(eventos.estado, 'publicado'), gte(eventos.inicio, desde)))
     .orderBy(asc(eventos.inicio))
     .limit(limite);
-  return aEventos(tx, almacen, filas, usuarioId);
+  return aEventos(tx, almacen, filas, usuarioId, esMiembro);
 }
 
 export async function listaEnlaces(tx: Tx): Promise<Enlace[]> {
@@ -128,23 +131,11 @@ export async function textosPortada(tx: Tx) {
   };
 }
 
-/** Parte pública de la app. Sin usuario, la base de datos solo devuelve los eventos abiertos. */
-export async function portada(tx: Tx, almacen: Almacen | null, usuarioId: string | null): Promise<Portada> {
-  const imagenes = await tx.select().from(portadaFotos).orderBy(asc(portadaFotos.orden), asc(portadaFotos.creadoEn));
-  const urls = await Promise.all(imagenes.map((f) => firmar(almacen, f.clave)));
-  return {
-    ...(await textosPortada(tx)),
-    fotos: imagenes.flatMap((f, i) => (urls[i] ? [{ url: urls[i], pie: f.pie }] : [])),
-    chapters: await listaChapters(tx),
-    eventos: (await proximosEventos(tx, almacen, usuarioId, 12)).filter((e) => e.abierto),
-    enlaces: await listaEnlaces(tx),
-  };
-}
-
 export async function yo(tx: Tx, usuario: { id: string; name: string; email: string; role?: string | null; cambiarPassword?: boolean | null }): Promise<Yo> {
   const [m] = await tx.select().from(miembros).where(eq(miembros.usuarioId, usuario.id));
   const [c] = m?.chapterId ? await tx.select().from(chapters).where(eq(chapters.id, m.chapterId)) : [];
   const staff = usuario.role === 'admin';
+  const aceptado = m?.estado === 'aprobado';
   return {
     id: usuario.id,
     nombre: usuario.name,
@@ -155,7 +146,8 @@ export async function yo(tx: Tx, usuario: { id: string; name: string; email: str
     tipo: staff ? 'staff' : (m?.tipo ?? null),
     cargo: m?.cargo ?? null,
     chapter: c ? aChapter(c) : null,
-    esJefe: staff || m?.tipo === 'board' || m?.tipo === 'regional',
+    esJefe: staff || (aceptado && (m?.tipo === 'board' || m?.tipo === 'regional')),
+    acceso: staff ? 'miembro' : !aceptado ? 'pendiente' : m?.verificado || m?.tipo === 'board' || m?.tipo === 'regional' ? 'miembro' : 'usuario',
   };
 }
 
@@ -226,7 +218,7 @@ export async function listaRecursos(tx: Tx): Promise<Recurso[]> {
   }));
 }
 
-export async function inicio(tx: Tx, almacen: Almacen | null, usuario: Parameters<typeof yo>[1]): Promise<Inicio> {
+export async function inicio(tx: Tx, almacen: Almacen | null, usuario: Parameters<typeof yo>[1], esMiembro: boolean): Promise<Inicio> {
   const quien = await yo(tx, usuario);
   const chapterId = quien.chapter?.id ?? null;
   // Del board solo salen nombre y cargo. La fila de `miembros` la filtra RLS; el nombre viene de `usuarios`.
@@ -243,8 +235,9 @@ export async function inicio(tx: Tx, almacen: Almacen | null, usuario: Parameter
     yo: quien,
     board,
     miembrosChapter: total ? Number(total.rows[0]?.n ?? 0) : null,
-    proximos: await proximosEventos(tx, almacen, usuario.id),
+    proximos: await proximosEventos(tx, almacen, usuario.id, esMiembro),
     avisos: await listaAvisos(tx, usuario.id),
     albumes: await listaAlbumes(tx, almacen, 8),
+    enlaces: await listaEnlaces(tx),
   };
 }

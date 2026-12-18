@@ -29,8 +29,10 @@ export type Evento = {
   estado: EstadoEvento;
   /** URL firmada del cartel (caduca), o null si no tiene. */
   flyer: string | null;
-  /** ¿Está apuntada la persona que pregunta? (false sin sesión) */
+  /** ¿Está apuntada la persona que pregunta? */
   apuntado: boolean;
+  /** Es solo para miembros y quien pregunta no lo es: lo ve, pero no puede apuntarse ni saber el lugar exacto. */
+  bloqueado: boolean;
 };
 
 export type Aviso = { id: string; titulo: string; texto: string; fecha: string; chapter: string | null; eventoId: string | null; leido: boolean };
@@ -53,16 +55,14 @@ export type Recurso = {
 
 export type Enlace = { id: string; titulo: string; url: string; nota: string };
 
-/** Parte pública de la app (sin sesión). */
-export type Portada = {
-  titulo: string;
-  subtitulo: string;
-  fotos: { url: string; pie: string }[];
-  chapters: Chapter[];
-  /** Próximos eventos abiertos a quien todavía no es miembro. */
-  eventos: Evento[];
-  enlaces: Enlace[];
-};
+/**
+ * Hasta dónde llega una cuenta.
+ * pendiente: ha pedido la cuenta y su board no la ha aceptado todavía (no ve nada).
+ * usuario: aceptada, pero no es miembro: ve los eventos y se apunta solo a los abiertos.
+ * miembro: verificada como miembro (o board, o staff): todo.
+ */
+export const ACCESOS = ['pendiente', 'usuario', 'miembro'] as const;
+export type Acceso = (typeof ACCESOS)[number];
 
 export type Yo = {
   id: string;
@@ -77,6 +77,7 @@ export type Yo = {
   chapter: Chapter | null;
   /** Staff, board de España o board de un chapter: puede entrar al panel. */
   esJefe: boolean;
+  acceso: Acceso;
 };
 
 /** Todo lo que necesita la pantalla de inicio, en una sola llamada. */
@@ -87,6 +88,7 @@ export type Inicio = {
   proximos: Evento[];
   avisos: Aviso[];
   albumes: Album[];
+  enlaces: Enlace[];
 };
 
 export const AJUSTES_PORTADA = { titulo: 'portada.titulo', subtitulo: 'portada.subtitulo' } as const;
